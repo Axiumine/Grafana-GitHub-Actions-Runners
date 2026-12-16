@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Giovanni Manzoni
+#
+# GITHUB_APP_ID=... docker compose -f deploy/compose.yaml up -d
+# The container user must be able to read app.pem: set EXPORTER_UID to the file's owner.
+services:
+  github-runners-exporter:
+    build: ..
+    restart: unless-stopped
+    user: "${EXPORTER_UID:-65534}"
+    environment:
+      GITHUB_APP_ID: ${GITHUB_APP_ID:?set the App ID}
+      GITHUB_APP_PRIVATE_KEY_FILE: /run/secrets/app.pem
+    volumes:
+      - ${GITHUB_APP_KEY:-./app.pem}:/run/secrets/app.pem:ro
+    ports:
+      # The metrics name private repositories: keep them off the open network.
+      - "127.0.0.1:9504:9504"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]

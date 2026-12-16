@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Giovanni Manzoni
+rule_files:
+  - github-runners.rules.yml
+evaluation_interval: 1m
+
+tests:
+  - name: runners offline
+    interval: 1m
+    input_series:
+      - series: 'github_runner_online{owner="acme",runner="one"}'
+        values: '0x20'
+      - series: 'github_runner_online{owner="acme",runner="two"}'
+        values: '1x20'
+      - series: 'github_exporter_up{owner="acme"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: GithubRunnerOffline
+      - eval_time: 11m
+        alertname: GithubRunnerOffline
+        exp_alerts:
+          - exp_labels: {severity: warning, owner: acme, runner: one}
+            exp_annotations: {summary: "Runner one of acme is offline"}
+      - eval_time: 11m
+        alertname: GithubAllRunnersOffline
+      - eval_time: 11m
+        alertname: GithubRunnersExporterDown
+
+  - name: every runner offline
+    interval: 1m
+    input_series:
+      - series: 'github_runner_online{owner="acme",runner="one"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: GithubAllRunnersOffline
+        exp_alerts:
+          - exp_labels: {severity: critical, owner: acme}
+            exp_annotations: {summary: "No self-hosted runner of acme is online"}
+
+  - name: waiting jobs
+    interval: 1m
+    input_series:
+      - series: 'github_job_pending_since_seconds{owner="acme",repo="app",reason="runners_busy",url="u1"}'
+        values: '0x60'
+      - series: 'github_job_pending_since_seconds{owner="acme",repo="app",reason="runners_busy",url="u2"}'
+        values: '0x60'
+      - series: 'github_job_pending_since_seconds{owner="acme",repo="web",reason="no_runner",labels="gpu",url="u3"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: GithubJobsWaitingLong
+      - eval_time: 31m
+        alertname: GithubJobsWaitingLong
+        exp_alerts:
+          - exp_labels: {severity: warning, owner: acme, repo: app, reason: runners_busy}
+            exp_annotations: {summary: "2 jobs of acme/app have waited over 30 minutes (runners_busy)"}
+          - exp_labels: {severity: warning, owner: acme, repo: web, reason: no_runner}
+            exp_annotations: {summary: "1 jobs of acme/web have waited over 30 minutes (no_runner)"}
+      - eval_time: 6m
+        alertname: GithubJobsWithoutRunner
+        exp_alerts:
+          - exp_labels: {severity: warning, owner: acme, repo: web, labels: gpu}
+            exp_annotations:
+              summary: "acme/web asks for a runner that does not exist"
+              description: "1 waiting jobs need the labels 'gpu'; no registered runner has them all."
+
+  - name: exporter failing or gone
+    interval: 1m
+    input_series:
+      - series: 'github_exporter_up{owner="acme"}'
+        values: '0x20'
+      - series: 'github_api_rate_limit{owner="acme"}'
+        values: '5000x20'
+      - series: 'github_api_rate_limit_remaining{owner="acme"}'
+        values: '100x20'
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: GithubRunnersExporterStale
+        exp_alerts:
+          - exp_labels: {severity: warning, owner: acme}
+            exp_annotations: {summary: "github-runners-exporter cannot read acme"}
+      - eval_time: 6m
+        alertname: GithubApiBudgetLow
+        exp_alerts:
+          - exp_labels: {severity: warning, owner: acme}
+            exp_annotations: {summary: "Under 10% of the GitHub API budget left for acme"}
+
+  - name: exporter gone
+    interval: 1m
+    input_series:
+      - series: 'up{job="something-else"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: GithubRunnersExporterDown
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "github-runners-exporter publishes nothing"}
