@@ -4,7 +4,7 @@
 # uv project for the exporter, the dashboard generator and their tools -- not a published package.
 
 [project]
-name = "github-runners-exporter"
+name = "grafana-github-actions-runners"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
