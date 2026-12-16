@@ -527,7 +527,7 @@ def build() -> dict:
     ]
     return {
         "uid": "github-runners",
-        "title": "GitHub Actions: runners and queue",
+        "title": "GitHub Runners: status and queue",
         "description": "Self-hosted runners, pending jobs and their history, from github-runners-exporter.",
         "tags": ["github", "ci"],
         "schemaVersion": 41,

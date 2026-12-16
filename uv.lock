@@ -295,7 +295,7 @@ wheels = [
 ]
 
 [[package]]
-name = "grafana-github-runners"
+name = "github-runners-exporter"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

@@ -1,6 +1,6 @@
-# GitHub Actions runners and queue for Grafana
+# GitHub Runners Exporter
 
-See which self-hosted runners are busy or offline, which jobs are waiting, **why** each one waits, and how long jobs
+**Your GitHub Actions runners in Grafana.** See which self-hosted runners are busy or offline, which jobs are waiting, **why** each one waits, and how long jobs
 queue and run. A small Prometheus exporter and a Grafana dashboard.
 
 ![Current state, pending jobs and runners (demo data)](docs/images/overview.png)
