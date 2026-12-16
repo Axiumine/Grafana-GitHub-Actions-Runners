@@ -29,6 +29,7 @@ from .model import (
     parse_run_page,
     parse_runner,
     parse_runs,
+    parse_workflows,
 )
 from .pending import run_entries, usable_runners
 
@@ -46,6 +47,8 @@ LOW_BUDGET = 0.10
 # Finished runs remembered so that none is counted twice.
 RECORDED_LIMIT = 100_000
 NEVER = float("-inf")
+ORG_RUNNERS = "organization_self_hosted_runners"
+REPO_RUNNERS = "administration"
 
 
 @dataclass
@@ -65,6 +68,9 @@ class RepoState:
     newest_run: float = 0.0
     runners: tuple[Runner, ...] = ()
     runs: dict[int, OpenRun] = field(default_factory=dict)
+    # workflow file -> workflow name
+    workflows: dict[str, str] = field(default_factory=dict)
+    workflows_at: float = NEVER
 
 
 @dataclass
@@ -79,7 +85,8 @@ class AccountState:
     up: bool = False
     succeeded_at: float = 0.0
     failed_repos: int = 0
-    missing: set[str] = field(default_factory=set)
+    # permission GitHub refused -> when; asked again every slow interval
+    refused: dict[str, float] = field(default_factory=dict)
 
 
 def _refused(error: ApiError) -> bool:
@@ -117,8 +124,8 @@ class Collector:
         self._history.flush()
         try:
             accounts = self._accounts()
-        except ApiError as error:
-            log.warning("cannot list the accounts: %s", error)
+        except Exception as error:  # the metrics must still say that nothing is being read
+            log.warning("cannot list the accounts: %s", error, exc_info=not isinstance(error, ApiError))
             for state in self._states.values():
                 state.up = False
         else:
@@ -148,15 +155,20 @@ class Collector:
                 )
                 due = [repo for repo in due if repo.runs]
             results = list(self._executor.map(lambda repo: self._poll_repo(state, repo), due))
+            # Raised only now that every worker has stopped: they change what the snapshot is built from.
+            for result in results:
+                if isinstance(result, RateLimitedError):
+                    raise result
             state.failed_repos = results.count(False)
-            if due and state.failed_repos == len(due):
+            # One failing repository on a quiet night is not a failing account.
+            if len(due) > 1 and state.failed_repos == len(due):
                 raise ApiError(0, "every repository poll failed")
         except RateLimitedError as error:
             log.warning("%s: rate limited until %d: %s", state.account.owner, error.retry_at, error)
             state.blocked_until = error.retry_at
             state.up = False
-        except ApiError as error:
-            log.warning("%s: %s", state.account.owner, error)
+        except Exception as error:  # one account must not stop the others
+            log.warning("%s: %s", state.account.owner, error, exc_info=not isinstance(error, ApiError))
             state.up = False
         else:
             state.up = True
@@ -180,18 +192,28 @@ class Collector:
         state.repos_at = now
 
     def _refresh_org_runners(self, state: AccountState, now: float) -> None:
+        if now - state.refused.get(ORG_RUNNERS, NEVER) < self._slow:
+            return
         owner, client = state.account.owner, state.account.client
         try:
             runners = client.get_all(
                 f"/orgs/{owner}/actions/runners?per_page=100",
                 lambda body: [parse_runner(owner, "", item) for item in body["runners"]],
             )
+        except RateLimitedError:
+            raise
         except ApiError as error:
-            if not _refused(error):
+            if error.status != 403:
                 raise
-            state.missing.add("organization_self_hosted_runners")
+            log.warning("%s: not allowed to read the runners: %s", owner, error)
+            state.refused[ORG_RUNNERS] = now
+            state.org_runners, state.groups = (), None
             return
-        if now - state.groups_at >= self._slow:
+        state.refused.pop(ORG_RUNNERS, None)
+        known = {number for group in state.groups or () for number in group.runner_ids}
+        # A runner registered since the groups were read would look closed to every repository.
+        unknown = state.groups is not None and any(runner.id not in known for runner in runners)
+        if unknown or now - state.groups_at >= self._slow:
             state.groups = self._fetch_groups(state)
             state.groups_at = now
         names = {number: group.name for group in state.groups or () for number in group.runner_ids}
@@ -226,7 +248,8 @@ class Collector:
             raise
         except ApiError as error:
             log.warning("%s: cannot read the runner groups: %s", state.account.owner, error)
-            return None
+            # Not allowed: there are no groups to know. Anything else passes: keep what was read before.
+            return None if error.status in (403, 404) else state.groups
         return tuple(groups)
 
     def _is_due(self, repo: RepoState, now: float) -> bool:
@@ -234,44 +257,52 @@ class Collector:
         recent = now - repo.repo.pushed_at < RECENT_PUSH or now - repo.newest_run < RECENT_RUN
         return bool(busy) or recent or now - repo.polled_at >= self._slow
 
-    def _poll_repo(self, state: AccountState, repo: RepoState) -> bool:
+    def _poll_repo(self, state: AccountState, repo: RepoState) -> bool | RateLimitedError:
         now = self._clock()
         try:
             self._refresh_repo_runners(state, repo, now)
-            self._refresh_runs(state, repo, now)
-            for tracked in repo.runs.values():
-                if now - tracked.jobs_at >= self._refresh_after(tracked.run, now):
-                    tracked.jobs = tuple(self._jobs(state, repo, tracked.run))
-                    tracked.jobs_at = now
-        except RateLimitedError:
-            raise
-        except ApiError as error:
-            log.warning("%s/%s: %s", state.account.owner, repo.repo.name, error)
+            listed = self._refresh_runs(state, repo, now)
+            read = self._refresh_jobs(state, repo, now)
+        except RateLimitedError as error:
+            return error
+        except Exception as error:  # one odd repository must not stop the others
+            log.warning(
+                "%s/%s: %s", state.account.owner, repo.repo.name, error, exc_info=not isinstance(error, ApiError)
+            )
             return False
-        repo.polled_at = now
-        return True
+        if listed and read:
+            repo.polled_at = now
+        return listed and read
 
     def _refresh_repo_runners(self, state: AccountState, repo: RepoState, now: float) -> None:
-        if "administration" in state.missing or (not repo.runners and now - repo.runners_at < self._slow):
+        if now - state.refused.get(REPO_RUNNERS, NEVER) < self._slow:
+            return
+        if not repo.runners and now - repo.runners_at < self._slow:
             return
         owner, name = state.account.owner, repo.repo.name
         try:
-            repo.runners = tuple(
-                state.account.client.get_all(
-                    f"/repos/{owner}/{name}/actions/runners?per_page=100",
-                    lambda body: [parse_runner(owner, name, item) for item in body["runners"]],
-                )
+            runners = state.account.client.get_all(
+                f"/repos/{owner}/{name}/actions/runners?per_page=100",
+                lambda body: [parse_runner(owner, name, item) for item in body["runners"]],
             )
         except RateLimitedError:
             raise
         except ApiError as error:
             if error.status not in (403, 404):
                 raise
+            repo.runners = ()
             if _refused(error):
-                state.missing.add("administration")
+                log.warning("%s: not allowed to read repository runners: %s", owner, error)
+                state.refused[REPO_RUNNERS] = now
+                for other in list(state.repos.values()):
+                    other.runners = ()
+        else:
+            state.refused.pop(REPO_RUNNERS, None)
+            repo.runners = tuple(runners)
         repo.runners_at = now
 
-    def _refresh_runs(self, state: AccountState, repo: RepoState, now: float) -> None:
+    def _refresh_runs(self, state: AccountState, repo: RepoState, now: float) -> bool:
+        """False when an old run could not be looked up."""
         client = state.account.client
         base = f"/repos/{state.account.owner}/{repo.repo.name}/actions/runs"
         total, runs = client.get(f"{base}?per_page=50&exclude_pull_requests=true", parse_run_page)
@@ -288,24 +319,65 @@ class Collector:
                     if run.id not in listed:
                         self._observe(state, repo, run, now)
             repo.swept_at = now
+        complete = True
         for number, tracked in list(repo.runs.items()):
             if number in listed or now - tracked.checked_at < self._refresh_after(tracked.run, now):
                 continue
             try:
                 run = client.get(f"{base}/{number}", parse_run)
+            except RateLimitedError:
+                raise
             except ApiError as error:
-                if error.status != 404:
-                    raise
-                del repo.runs[number]
+                if error.status == 404:
+                    del repo.runs[number]
+                else:
+                    log.warning("%s/%s run %d: %s", state.account.owner, repo.repo.name, number, error)
+                    complete = False
                 continue
             tracked.checked_at = now
             self._observe(state, repo, run, now)
+        return complete
+
+    def _refresh_jobs(self, state: AccountState, repo: RepoState, now: float) -> bool:
+        """False when the jobs of some run could not be read."""
+        complete = True
+        for tracked in repo.runs.values():
+            if now - tracked.jobs_at < self._refresh_after(tracked.run, now):
+                continue
+            try:
+                tracked.jobs = tuple(self._jobs(state, repo, tracked.run))
+            except RateLimitedError:
+                raise
+            except ApiError as error:
+                log.warning("%s/%s run %d: %s", state.account.owner, repo.repo.name, tracked.run.id, error)
+                complete = False
+                continue
+            tracked.jobs_at = now
+        return complete
+
+    def _named(self, state: AccountState, repo: RepoState, run: Run, now: float) -> Run:
+        """A run's own name can be a title made for that run (``run-name``); the workflow's name is stable."""
+        if not run.path:
+            return run
+        if run.path not in repo.workflows and now - repo.workflows_at >= self._slow:
+            path = f"/repos/{state.account.owner}/{repo.repo.name}/actions/workflows?per_page=100"
+            repo.workflows_at = now
+            try:
+                repo.workflows = dict(state.account.client.get_all(path, parse_workflows))
+            except RateLimitedError:
+                repo.workflows_at = NEVER
+                raise
+            except ApiError as error:
+                log.warning("%s/%s: cannot read the workflows: %s", state.account.owner, repo.repo.name, error)
+        name = repo.workflows.get(run.path)
+        return replace(run, workflow=name) if name else run
 
     def _observe(self, state: AccountState, repo: RepoState, run: Run, now: float) -> None:
         repo.newest_run = max(repo.newest_run, run.created_at)
+        run = self._named(state, repo, run, now)
         if not run.is_open:
-            self._finish(state, repo, run)
             repo.runs.pop(run.id, None)
+            self._finish(state, repo, run)
             return
         tracked = repo.runs.get(run.id)
         if tracked is None:
@@ -323,10 +395,18 @@ class Collector:
 
     def _finish(self, state: AccountState, repo: RepoState, run: Run) -> None:
         owner, name = state.account.owner, repo.repo.name
-        key = (owner, name, run.id, run.attempt)
+        key = (run.id, run.attempt)  # not the repository's name: it can change
         if key in self._recorded or run.updated_at < self._started:
             return
-        jobs = self._jobs(state, repo, run)
+        try:
+            jobs = self._jobs(state, repo, run)
+        except RateLimitedError:
+            raise
+        except ApiError as error:
+            # Not remembered: it is counted when a later poll can read it.
+            log.warning("%s/%s run %d: %s", owner, name, run.id, error)
+            return
+        registered = {runner.name for runner in (*state.org_runners, *repo.runners)}
         self._history.run(owner, name, run.workflow, run.conclusion)
         for job in jobs:
             # A re-run lists the jobs it did not repeat: they finished before this attempt began.
@@ -336,7 +416,11 @@ class Collector:
             if job.runner_name and job.started_at is not None:
                 queued = job.started_at - job.created_at
                 ran = job.completed_at - job.started_at
-            self._history.job(owner, name, run.workflow, job.runner or "none", job.conclusion, queued, ran)
+            runner = job.runner or "none"
+            # An ephemeral runner has a new name for every job: a series each would never stop growing.
+            if job.runner and runner != "github-hosted" and runner not in registered:
+                runner = job.runner_group or "unregistered"
+            self._history.job(owner, name, run.workflow, runner, job.conclusion, queued, ran)
         with self._lock:
             self._recorded[key] = None
             while len(self._recorded) > RECORDED_LIMIT:
@@ -367,7 +451,7 @@ class Collector:
                     succeeded_at=state.succeeded_at,
                     repos=len(state.repos),
                     failed_repos=state.failed_repos,
-                    missing_permissions=tuple(sorted(state.missing)),
+                    missing_permissions=tuple(sorted(state.refused)),
                     rate_limit=client.limit,
                     rate_remaining=client.remaining,
                     requests=tuple(client.counts.items()),

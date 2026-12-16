@@ -35,7 +35,9 @@ def build(
         accounts = AppAccounts(config.app_id, key, config.api_url, transport, clock, config.slow_interval)
     else:
         accounts = token_accounts(config.orgs, config.token, config.api_url, transport, clock)
-    collector = Collector(accounts, History(registry), clock, executor, config.slow_interval, config.sweep_interval)
+    collector = Collector(
+        accounts, History(registry, clock), clock, executor, config.slow_interval, config.sweep_interval
+    )
     registry.register(SnapshotCollector(collector.snapshot))
     return collector
 

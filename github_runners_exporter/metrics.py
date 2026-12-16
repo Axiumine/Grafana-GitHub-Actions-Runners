@@ -3,6 +3,7 @@
 """The Prometheus metrics: gauges from the latest snapshot, and history that accumulates."""
 
 import threading
+import time
 from collections.abc import Callable
 
 from prometheus_client import CollectorRegistry, Counter, Histogram, disable_created_metrics
@@ -23,10 +24,12 @@ class History:
     """Finished runs and jobs.
 
     A series that appears already at 1 loses that first event in ``increase()``. So a new series is created at 0
-    and its first observation waits for the next ``flush()``, a poll later, after Prometheus has seen the 0.
+    and its first observation waits for a ``flush()`` at least ``min_age`` later, after Prometheus has seen the 0.
     """
 
-    def __init__(self, registry: CollectorRegistry):
+    def __init__(self, registry: CollectorRegistry, clock: Callable[[], float] = time.monotonic, min_age: float = 20):
+        self._clock = clock
+        self._min_age = min_age
         self._runs = Counter(
             "github_workflow_runs",
             "Workflow runs finished since the exporter started.",
@@ -54,7 +57,7 @@ class History:
             registry=registry,
         )
         self._seen: set[tuple] = set()
-        self._deferred: list[Callable[[], None]] = []
+        self._deferred: list[tuple[float, Callable[[], None]]] = []
         self._lock = threading.Lock()
 
     def run(self, owner: str, repo: str, workflow: str, conclusion: str) -> None:
@@ -80,9 +83,13 @@ class History:
 
     def flush(self) -> None:
         with self._lock:
-            deferred, self._deferred = self._deferred, []
-            for observe in deferred:
-                observe()
+            now = self._clock()
+            waiting, self._deferred = self._deferred, []
+            for since, observe in waiting:
+                if now - since >= self._min_age:
+                    observe()
+                else:
+                    self._deferred.append((since, observe))
 
     def _apply(self, metric, labels: tuple, observe: Callable) -> None:
         child = metric.labels(*labels)
@@ -90,7 +97,7 @@ class History:
         if key in self._seen:
             observe(child)
         else:
-            self._deferred.append(lambda: (self._seen.add(key), observe(child)))
+            self._deferred.append((self._clock(), lambda: (self._seen.add(key), observe(child))))
 
 
 class SnapshotCollector:

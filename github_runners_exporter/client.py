@@ -63,8 +63,11 @@ def urllib_transport(method: str, url: str, headers: Mapping[str, str]) -> tuple
         with _opener.open(request, timeout=TIMEOUT) as response:
             return response.status, _lower(response.headers), response.read()
     except urllib.error.HTTPError as error:
-        with error:
-            return error.code, _lower(error.headers), error.read()
+        try:
+            with error:
+                return error.code, _lower(error.headers), error.read()
+        except (OSError, http.client.HTTPException) as failure:
+            raise ApiError(error.code, str(failure)) from failure
     except (OSError, http.client.HTTPException) as error:
         raise ApiError(0, str(error)) from error
 

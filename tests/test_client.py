@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Giovanni Manzoni
+import io
 import json
 import threading
 import typing
+import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from github_runners_exporter import client as client_module
 from github_runners_exporter.client import ApiError, Client, RateLimitedError, urllib_transport
 
 BASE = "https://api.test"
@@ -156,6 +159,20 @@ def test_redirect_drops_the_token_on_another_host(server):
     urllib_transport("GET", f"{base}/redirect?to=http://localhost:{server}/there", auth)
     assert ("/here", "Bearer secret") in Handler.seen
     assert ("/there", None) in Handler.seen
+
+
+def test_an_error_whose_body_cannot_be_read(monkeypatch):
+    class Broken(io.BytesIO):
+        def read(self, *_args):
+            raise TimeoutError("timed out")
+
+    def fail(*_args, **_kwargs):
+        raise urllib.error.HTTPError("u", 502, "bad", {}, Broken())
+
+    monkeypatch.setattr(client_module._opener, "open", fail)
+    with pytest.raises(ApiError, match="timed out") as raised:
+        urllib_transport("GET", "http://127.0.0.1:1/", {})
+    assert raised.value.status == 502
 
 
 def test_unreachable():

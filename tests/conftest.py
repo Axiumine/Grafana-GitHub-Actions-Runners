@@ -31,7 +31,7 @@ class World:
     @property
     def collector(self):
         if self._collector is None:
-            self._collector = Collector(self.accounts, History(self.registry), self.clock, Inline())
+            self._collector = Collector(self.accounts, History(self.registry, self.clock), self.clock, Inline())
             self.registry.register(SnapshotCollector(self._collector.snapshot))
         return self._collector
 

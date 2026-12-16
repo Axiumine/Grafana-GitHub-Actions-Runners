@@ -204,7 +204,7 @@ def backfill(now: float, hours: float, ahead: float, step: int = 30, seed: int =
     simulation = Simulation(fake, stuck_at=now - min(hours, 3) * 3600 * 0.8, seed=seed)
     registry = CollectorRegistry()
     accounts = token_accounts((ORG,), "demo", API, fake, clock)
-    collector = Collector(accounts, History(registry), clock, Inline())
+    collector = Collector(accounts, History(registry, clock), clock, Inline())
     registry.register(SnapshotCollector(collector.snapshot))
     families: dict[str, list[str]] = {}
     for moment in range(start, int(now + ahead * 3600), step):

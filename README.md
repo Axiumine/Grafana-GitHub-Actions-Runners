@@ -56,6 +56,8 @@ Pick one. It listens on port 9504.
 GITHUB_APP_ID=123456 EXPORTER_UID=$(id -u) docker compose -f deploy/compose.yaml up -d
 ```
 
+The same image is published as `ghcr.io/axiumine/github-runners-exporter` for amd64 and arm64.
+
 **An Alpine Prometheus server** (OpenRC): installs the exporter, adds the scrape job and the alert rules, and changes
 nothing in Prometheus unless the exporter works and `promtool` accepts the new configuration.
 

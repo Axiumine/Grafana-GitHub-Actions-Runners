@@ -30,6 +30,8 @@ cleanup() {
     rm -rf "${work:?}"
 }
 trap cleanup EXIT
+# dash runs the EXIT trap only on a normal exit: turn signals into one, so the key never stays behind.
+trap 'exit 130' HUP INT TERM
 
 stage=$work/stage
 mkdir -p "$stage/github_runners_exporter"

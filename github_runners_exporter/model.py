@@ -59,6 +59,7 @@ class Run:
     started_at: float
     updated_at: float
     url: str
+    path: str = ""  # the workflow file; empty for the runs GitHub makes itself
 
     @property
     def is_open(self) -> bool:
@@ -107,9 +108,13 @@ def parse_runner(owner: str, repo: str, item: dict) -> Runner:
 
 
 def parse_run(item: dict) -> Run:
-    path = item.get("path") or ""
-    # Dependabot and code scanning name every run differently; the path is their stable name.
-    workflow = path.removeprefix("dynamic/") if path.startswith("dynamic/") else item.get("name") or path
+    path = (item.get("path") or "").split("@")[0]
+    if path.startswith("dynamic/"):  # Dependabot, code scanning: named by their path
+        workflow, path = path.removeprefix("dynamic/"), ""
+    elif path:  # the file's name, until the workflow's own name is known
+        workflow = path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    else:
+        workflow = item.get("name") or ""
     actor = item.get("triggering_actor") or item.get("actor") or {}
     created = parse_time(item["created_at"])
     return Run(
@@ -125,6 +130,7 @@ def parse_run(item: dict) -> Run:
         started_at=parse_time(item.get("run_started_at")) or created,
         updated_at=parse_time(item.get("updated_at")) or created,
         url=item.get("html_url") or "",
+        path=path,
     )
 
 
@@ -134,6 +140,10 @@ def parse_runs(body: dict) -> list[Run]:
 
 def parse_run_page(body: dict) -> tuple[int, list[Run]]:
     return body["total_count"], parse_runs(body)
+
+
+def parse_workflows(body: dict) -> list[tuple[str, str]]:
+    return [(item["path"], item["name"]) for item in body["workflows"]]
 
 
 def parse_job(item: dict) -> Job:

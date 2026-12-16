@@ -34,6 +34,28 @@ id github-runners >/dev/null 2>&1 || {
     adduser -S -D -H -h /var/empty -s /sbin/nologin -G github-runners github-runners
 }
 
+# What works now is kept until the new version has read GitHub.
+keep=$(mktemp -d)
+trap 'rm -rf "${keep:?}"' EXIT
+trap 'exit 130' HUP INT TERM
+update=0
+if [ -d "$LIB" ] && [ -f "/etc/init.d/$NAME" ]; then
+    update=1
+    cp -a "$LIB" "$keep/lib"
+    cp -p "/etc/init.d/$NAME" "$keep/init"
+    cp -p "/etc/conf.d/$NAME" "$keep/conf"
+    [ ! -f "$ETC/app.pem" ] || cp -p "$ETC/app.pem" "$keep/app.pem"
+fi
+
+restore() {
+    rm -rf "${LIB:?}"
+    cp -a "$keep/lib" "$LIB"
+    cp -p "$keep/init" "/etc/init.d/$NAME"
+    cp -p "$keep/conf" "/etc/conf.d/$NAME"
+    [ ! -f "$keep/app.pem" ] || cp -p "$keep/app.pem" "$ETC/app.pem"
+    rc-service "$NAME" restart
+}
+
 rm -rf "$LIB.new"
 mkdir -p "$LIB.new"
 cp -r "$S/github_runners_exporter" "$LIB.new/"
@@ -62,8 +84,12 @@ echo "Waiting for the first poll (a large organization takes a minute or two)...
 tries=0
 until wget -q -O - "http://127.0.0.1:$PORT/metrics" 2>/dev/null | grep -q '^github_exporter_up{.*} 1\.0$'; do
     tries=$((tries + 1))
-    if [ "$tries" -ge 60 ]; then
+    if [ "$tries" -ge "${HEALTH_TRIES:-60}" ]; then
         tail -n 20 "/var/log/$NAME.log" >&2 || true
+        if [ "$update" = 1 ]; then
+            restore
+            fail "the new version cannot read GitHub (log above); the previous one is running again"
+        fi
         rc-service "$NAME" stop || true
         rc-update del "$NAME" default >/dev/null || true
         fail "the exporter cannot read GitHub (log above); Prometheus was not changed"
@@ -75,7 +101,7 @@ wget -q -O - "http://127.0.0.1:$PORT/metrics" | grep '^github_exporter_missing_p
 mkdir -p "$PROM_DIR/rules"
 [ -e "$C.bak-github-runners" ] || cp -p "$C" "$C.bak-github-runners"
 cp -p "$C" "$C.new"
-if ! grep -q 'job_name: *github_runners' "$C.new"; then
+if ! grep -q '^ *- job_name: *["'\'']\{0,1\}github_runners' "$C.new"; then
     # Same indentation as the jobs already there; scrape_configs must be the last section (promtool checks).
     indent=$(sed -n 's/^\( *\)- job_name:.*/\1/p' "$C" | head -n 1)
     {

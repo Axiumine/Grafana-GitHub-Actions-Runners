@@ -31,6 +31,7 @@ class Repo:
     runners: list[dict] = field(default_factory=list)
     runs: dict[int, dict] = field(default_factory=dict)
     jobs: dict[int, list[dict]] = field(default_factory=dict)
+    workflows: dict[str, str] = field(default_factory=dict)  # file -> name
 
 
 @dataclass
@@ -127,6 +128,7 @@ class FakeGitHub:
             "html_url": f"{WEB}/{repo.owner}/{repo.name}/actions/runs/{number}",
             **values,
         }
+        repo.workflows.setdefault(run["path"], workflow)
         repo.runs[number] = run
         repo.jobs[number] = []
         return run
@@ -226,6 +228,8 @@ class FakeGitHub:
     def _repo_route(self, repo: Repo, rest: str, query: dict) -> tuple[str | None, object] | None:
         if rest == "runners":
             return "runners", repo.runners
+        if rest == "workflows":
+            return "workflows", [{"path": path, "name": name} for path, name in repo.workflows.items()]
         if rest == "runs":
             runs = sorted(repo.runs.values(), key=lambda run: (run["created_at"], run["id"]), reverse=True)
             if wanted := query.get("status"):

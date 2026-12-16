@@ -4,8 +4,9 @@ import pytest
 from conftest import LINUX, app_accounts
 
 from github_runners_exporter import collector as collector_module
+from github_runners_exporter.accounts import token_accounts
 from github_runners_exporter.client import ApiError
-from tools.fake_github import iso
+from tools.fake_github import API, iso
 
 REFUSED = "Resource not accessible by integration"
 
@@ -54,6 +55,7 @@ def finished_series(world, name, **extra):
 
 def test_history_counts_finished_runs_once(world):
     repo = world.repo()
+    world.org.runners.append(world.fake.runner("one", LINUX))
     run = world.fake.add_run(repo)
     job = world.fake.add_job(repo, run, created=world.clock())
     world.poll()
@@ -192,10 +194,19 @@ def test_a_failing_run_lookup_keeps_the_run(world):
 
 
 def test_account_is_down_when_every_repository_fails(world):
-    world.repo()
+    world.repo("app")
+    world.repo("web")
     world.fake.failures["/repos/"] = (500, "boom", {})
     world.poll()
     assert world.value("github_exporter_up", owner="acme") == 0
+
+
+def test_one_broken_repository_is_not_a_broken_account(world):
+    world.repo()
+    world.fake.failures["/repos/"] = (500, "boom", {})
+    world.poll()
+    assert world.value("github_exporter_up", owner="acme") == 1
+    assert world.value("github_exporter_failed_repos", owner="acme") == 1
 
 
 def test_account_is_down_when_repositories_cannot_be_listed(world):
@@ -242,17 +253,37 @@ def test_low_budget_follows_unfinished_runs_only(world):
     assert "/repos/acme/idle/actions/runs" not in world.paths()
 
 
-def test_missing_permissions_are_reported_once(world):
-    world.repo()
+def test_a_refused_permission_is_reported_and_asked_again_later(world):
+    repo = world.repo()
+    world.org.runners.append(world.fake.runner("org-runner", LINUX))
+    repo.runners.append(world.fake.runner("own-runner", LINUX))
+    assert [r.name for r in world.poll().runners] == ["org-runner", "own-runner"]
+
     world.fake.failures["/orgs/acme/actions/runners"] = (403, REFUSED, {})
     world.fake.failures["/repos/acme/app/actions/runners"] = (403, REFUSED, {})
-    world.poll()
-    world.fake.calls.clear()
-    snapshot = world.poll(600)
+    snapshot = world.poll()
+    # Not kept as they were: nobody knows any more whether they are online.
+    assert snapshot.runners == ()
     assert snapshot.accounts[0].missing_permissions == ("administration", "organization_self_hosted_runners")
-    assert "/repos/acme/app/actions/runners" not in world.paths()
     assert world.value("github_exporter_up", owner="acme") == 1
     assert world.value("github_exporter_missing_permission", owner="acme", permission="administration") == 1
+    world.fake.calls.clear()
+    world.poll()
+    assert not any(path.endswith("actions/runners") for path in world.paths())
+
+    world.fake.failures = {}
+    snapshot = world.poll(600)
+    assert [r.name for r in snapshot.runners] == ["org-runner", "own-runner"]
+    assert snapshot.accounts[0].missing_permissions == ()
+
+
+def test_a_classic_token_without_the_org_scope_still_sees_jobs(world):
+    repo = world.repo()
+    world.fake.add_job(repo, world.fake.add_run(repo))
+    world.fake.failures["/orgs/acme/actions/runners"] = (403, "You must be an org admin", {})
+    snapshot = world.poll()
+    assert [p.job for p in snapshot.pending] == ["build"]
+    assert snapshot.accounts[0].missing_permissions == ("organization_self_hosted_runners",)
 
 
 @pytest.mark.parametrize(
@@ -260,7 +291,7 @@ def test_missing_permissions_are_reported_once(world):
     [
         ("/repos/acme/app/actions/runners", 404, 1),
         ("/repos/acme/app/actions/runners", 403, 1),
-        ("/repos/acme/app/actions/runners", 500, 0),
+        ("/repos/acme/app/actions/runners", 500, 1),
         ("/orgs/acme/actions/runners", 500, 0),
     ],
 )
@@ -327,3 +358,172 @@ def test_keeps_the_last_data_when_accounts_cannot_be_listed(world):
     snapshot = world.poll()
     assert [r.name for r in snapshot.runners] == ["one"]
     assert world.value("github_exporter_up", owner="acme") == 0
+
+
+def test_a_new_runner_is_placed_in_its_group_at_once(world):
+    repo = world.repo()
+    first = world.fake.runner("one", ["gpu"])
+    world.org.runners.append(first)
+    group = world.fake.add_group("acme", "Default", [first])
+    world.fake.add_job(repo, world.fake.add_run(repo), labels=LINUX)
+    assert [p.reason for p in world.poll().pending] == ["no_runner"]
+    second = world.fake.runner("two", LINUX)
+    world.org.runners.append(second)
+    group["runner_ids"].append(second["id"])
+    snapshot = world.poll()
+    assert [p.reason for p in snapshot.pending] == ["idle_runner_available"]
+    assert [r.group for r in snapshot.runners] == ["Default", "Default"]
+
+
+def test_a_passing_error_keeps_the_runner_groups(world):
+    runner = world.fake.runner("one", LINUX)
+    world.org.runners.append(runner)
+    world.fake.add_group("acme", "Default", [runner])
+    world.poll()
+    world.fake.failures["/orgs/acme/actions/runner-groups"] = (502, "bad gateway", {})
+    assert [r.group for r in world.poll(600).runners] == ["Default"]
+
+
+def test_unreadable_jobs_of_a_finished_run_do_not_hide_the_others(world):
+    repo = world.repo()
+    world.collector  # noqa: B018
+    world.clock.now += 10
+    broken = world.fake.add_run(repo, "Broken", created=world.clock() + 1)
+    world.fake.finish_run(broken)
+    fine = world.fake.add_run(repo)
+    world.fake.finish_run(fine)
+    path = f"/repos/acme/app/actions/runs/{broken['id']}/jobs"
+    world.fake.failures[path] = (502, "bad gateway", {})
+    world.poll(0)
+    world.poll()
+    assert world.value("github_workflow_runs_total", owner="acme", repo="app", workflow="CI", conclusion="success") == 1
+    counted = {"owner": "acme", "repo": "app", "workflow": "Broken", "conclusion": "success"}
+    assert world.value("github_workflow_runs_total", **counted) is None
+    world.fake.failures = {}
+    world.poll()
+    world.poll()
+    assert world.value("github_workflow_runs_total", **counted) == 1
+
+
+def test_unreadable_jobs_of_an_open_run_do_not_hide_the_others(world):
+    repo = world.repo()
+    broken = world.fake.add_run(repo, "Broken")
+    other = world.fake.add_run(repo)
+    world.fake.add_job(repo, other)
+    world.fake.failures[f"/repos/acme/app/actions/runs/{broken['id']}/jobs"] = (502, "bad gateway", {})
+    snapshot = world.poll()
+    assert sorted((p.workflow, p.job) for p in snapshot.pending) == [("Broken", ""), ("CI", "build")]
+    assert world.value("github_exporter_failed_repos", owner="acme") == 1
+
+
+@pytest.mark.parametrize("path", ["runs", "runs/{number}/jobs", "runs/{number}", "workflows"])
+def test_rate_limit_is_passed_on_from_every_request(world, path):
+    repo = world.repo()
+    run = world.fake.add_run(repo)
+    world.collector  # noqa: B018
+    limited = (429, "slow down", {"retry-after": "60"})
+    if path == "runs/{number}":
+        world.poll()
+        del repo.runs[run["id"]]
+    world.fake.failures[f"/repos/acme/app/actions/{path.format(number=run['id'])}"] = limited
+    world.poll()
+    assert world.value("github_exporter_up", owner="acme") == 0
+
+
+def test_rate_limit_while_counting_a_finished_run(world):
+    repo = world.repo()
+    world.collector  # noqa: B018
+    run = world.fake.add_run(repo)
+    world.fake.finish_run(run)
+    path = f"/repos/acme/app/actions/runs/{run['id']}/jobs"
+    world.fake.failures[path] = (429, "slow down", {"retry-after": "60"})
+    world.poll(0)
+    assert world.value("github_exporter_up", owner="acme") == 0
+
+
+def test_the_snapshot_is_built_after_every_worker_stopped(world):
+    world.repo("first")
+    second = world.repo("second")
+    world.fake.add_job(second, world.fake.add_run(second))
+    world.fake.failures["/repos/acme/first/actions/runs"] = (429, "slow down", {"retry-after": "60"})
+    assert [p.repo for p in world.poll().pending] == ["second"]
+
+
+def test_an_odd_repository_or_account_does_not_stop_polling(world, caplog):
+    world.repo("app")
+    world.repo("web")
+
+    def odd(method, url, headers):
+        if "/repos/acme/app/actions/runs" in url:
+            return 200, {}, b'{"unexpected": 1}'
+        return world.fake(method, url, headers)
+
+    world.accounts = token_accounts(("acme",), "t", API, odd, world.clock)
+    world.poll()
+    assert world.value("github_exporter_failed_repos", owner="acme") == 1
+    assert "Traceback" in caplog.text
+
+    def broken(*_args):
+        raise ValueError("odd")
+
+    world.collector._refresh_repos = broken
+    world.poll()
+    assert world.value("github_exporter_up", owner="acme") == 0
+
+
+def test_a_renamed_repository_is_not_counted_twice(world):
+    repo = world.repo()
+    world.collector  # noqa: B018
+    world.fake.finish_run(world.fake.add_run(repo))
+    world.poll(0)
+    world.org.repos["renamed"] = world.org.repos.pop("app")
+    repo.name = "renamed"
+    world.poll(600)
+    world.poll()
+    total = world.value("github_workflow_runs_total", owner="acme", repo="renamed", workflow="CI", conclusion="success")
+    assert total is None
+
+
+def test_ephemeral_runners_count_under_their_group(world):
+    repo = world.repo()
+    world.collector  # noqa: B018
+    run = world.fake.add_run(repo)
+    for name, group in (("pod-abc12", "scale-set"), ("pod-def34", None)):
+        job = world.fake.add_job(repo, run, name)
+        world.fake.start_job(job, name, group)
+        world.fake.finish_job(job)
+    world.fake.finish_run(run)
+    world.poll(0)
+    world.poll()
+    jobs = [s for m in world.registry.collect() if m.name == "github_jobs_completed" for s in m.samples]
+    assert sorted(s.labels["runner"] for s in jobs) == ["scale-set", "unregistered"]
+
+
+def test_workflows_are_named_by_the_workflow_not_by_the_run(world):
+    repo = world.repo()
+    world.fake.add_run(repo, "Deploy", name="Deploy v1.2 by dana")
+    world.fake.add_run(repo, "Gone")
+    del repo.workflows[".github/workflows/gone.yml"]
+    assert sorted(p.workflow for p in world.poll().pending) == ["Deploy", "gone"]
+    world.poll()
+    assert world.paths().count("/repos/acme/app/actions/workflows") == 1
+
+
+def test_unreadable_workflow_names_fall_back_to_the_file(world):
+    repo = world.repo()
+    world.fake.add_run(repo, "Nightly build")
+    world.fake.failures["/repos/acme/app/actions/workflows"] = (500, "boom", {})
+    assert [p.workflow for p in world.poll().pending] == ["nightly-build"]
+
+
+def test_rate_limit_on_the_org_runners(world):
+    world.fake.failures["/orgs/acme/actions/runners"] = (429, "slow down", {"retry-after": "60"})
+    world.poll()
+    assert world.value("github_exporter_up", owner="acme") == 0
+
+
+def test_runs_github_makes_itself_need_no_workflow_list(world):
+    repo = world.repo()
+    world.fake.add_run(repo, path="dynamic/github-code-scanning/codeql")
+    assert [p.workflow for p in world.poll().pending] == ["github-code-scanning/codeql"]
+    assert "/repos/acme/app/actions/workflows" not in world.paths()
