@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Giovanni Manzoni
+#
+# Alerts for github-runners-exporter. Test with: promtool test rules github-runners.test.yml
+groups:
+  - name: github-runners
+    rules:
+      - alert: GithubRunnerOffline
+        expr: github_runner_online == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Runner {{ $labels.runner }} of {{ $labels.owner }} is offline"
+
+      - alert: GithubAllRunnersOffline
+        expr: max by (owner) (github_runner_online) == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No self-hosted runner of {{ $labels.owner }} is online"
+
+      - alert: GithubJobsWaitingLong
+        expr: count by (owner, repo, reason) (time() - github_job_pending_since_seconds > 1800)
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} jobs of {{ $labels.owner }}/{{ $labels.repo }} have waited over 30 minutes ({{ $labels.reason }})"
+
+      - alert: GithubJobsWithoutRunner
+        expr: count by (owner, repo, labels) (github_job_pending_since_seconds{reason="no_runner"})
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.owner }}/{{ $labels.repo }} asks for a runner that does not exist"
+          description: "{{ $value }} waiting jobs need the labels '{{ $labels.labels }}'; no registered runner has them all."
+
+      - alert: GithubRunnersExporterStale
+        expr: github_exporter_up == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "github-runners-exporter cannot read {{ $labels.owner }}"
+
+      - alert: GithubRunnersExporterDown
+        expr: absent(github_exporter_up)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "github-runners-exporter publishes nothing"
+
+      - alert: GithubApiBudgetLow
+        expr: github_api_rate_limit_remaining / github_api_rate_limit < 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Under 10% of the GitHub API budget left for {{ $labels.owner }}"

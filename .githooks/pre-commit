@@ -1,0 +1,45 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Giovanni Manzoni
+#
+# Pre-commit: ruff, the tests (100% line and branch coverage), licensing, the committed dashboard being what
+# build_dashboard.py makes (a test) and the dashboard lint. Checks the staged snapshot, not the working tree.
+#
+# Enable once per clone:  git config core.hooksPath .githooks
+set -eu
+
+UV=${UV:-uv}
+command -v "$UV" >/dev/null 2>&1 || { echo "pre-commit: '$UV' not found; install uv or set UV." >&2; exit 1; }
+
+env_dir="$(git rev-parse --absolute-git-dir)/pre-commit-venv"
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/ghr-pre-commit.XXXXXX")
+trap 'rm -rf "${tmp:?}"' EXIT
+trap 'exit 130' HUP INT TERM
+git checkout-index --all --prefix="$tmp/tree/"
+cd "$tmp/tree"
+export PYTHONDONTWRITEBYTECODE=1
+# The coverage data must not land in the snapshot, where the licence check would find it.
+export COVERAGE_FILE="$tmp/coverage"
+# git exports these to hooks; in the snapshot, which is no repository, they must not point back at this one.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+
+run() {
+    env TMPDIR="$tmp" UV_PROJECT_ENVIRONMENT="$env_dir" "$UV" run --quiet --locked --project "$tmp/tree" -- "$@"
+}
+failed=0
+check() {
+    name=$1
+    shift
+    if ! run "$@" >"$tmp/check.out" 2>&1; then
+        cat "$tmp/check.out" >&2
+        echo "pre-commit: $name failed" >&2
+        failed=1
+    fi
+}
+
+check "ruff check" ruff check --no-cache --output-format concise .
+check "ruff format" ruff format --no-cache --check .
+check "tests" pytest -p no:cacheprovider -q
+check "dashboard lint" python -m tools.lint_dashboard github-runners-dashboard.json
+check "licensing" reuse --root . lint --quiet
+exit "$failed"

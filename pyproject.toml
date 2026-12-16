@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Giovanni Manzoni
+#
+# uv project for the exporter, the dashboard generator and their tools -- not a published package.
+
+[project]
+name = "grafana-github-actions-runners"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "prometheus-client>=0.20",
+    "pyjwt[crypto]>=2.10",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1",
+    "pytest-cov>=7.1",
+    "pyyaml>=6",
+    "reuse>=5",
+    "ruff>=0.16.9",
+]
+
+[tool.uv]
+package = false
+# The tests run against the versions Alpine 3.23 ships (the reference deployment).
+constraint-dependencies = [
+    "cryptography==46.0.7",
+    "prometheus-client==0.20.0",
+    "pyjwt==2.10.1",
+]
+
+[tool.ruff]
+required-version = ">=0.16"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "PIE", "PERF", "RET", "ISC", "N", "A", "ARG", "DTZ", "EXE", "PGH", "PLE", "PLW", "FURB", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["github_runners_exporter", "tools", "build_dashboard"]
+
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["--strict-config", "--strict-markers", "-ra", "--cov", "--cov-report=term-missing:skip-covered"]
+xfail_strict = true
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["build_dashboard", "github_runners_exporter", "tools"]
+
+[tool.coverage.report]
+include_namespace_packages = true
+fail_under = 100
+show_missing = true
+skip_covered = true
