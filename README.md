@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/logo.svg" alt="Grafana GitHub Actions Runners logo" width="160" height="160">
+</p>
+
 # Grafana GitHub Actions Runners
 
 **Your GitHub Actions runners in Grafana.** See which self-hosted runners are busy or offline, which jobs are waiting, **why** each one waits, and how long jobs
