@@ -3,7 +3,7 @@
 import jwt
 from conftest import app_accounts
 
-from github_runners_exporter.accounts import token_accounts
+from axirunners_exporter.accounts import token_accounts
 from tools.fake_github import API
 
 

@@ -8,8 +8,8 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from prometheus_client import CollectorRegistry
 
-from github_runners_exporter.__main__ import build, main, run
-from github_runners_exporter.config import load
+from axirunners_exporter.__main__ import build, main, run
+from axirunners_exporter.config import load
 from tools.fake_github import API
 
 

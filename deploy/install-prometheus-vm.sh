@@ -18,7 +18,7 @@ esac
 [ -r "$key" ] || { echo "cannot read the private key file $key" >&2; exit 2; }
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-remote=github-runners-deploy
+remote=axirunners-deploy
 umask 077
 work=$(mktemp -d)
 ssh_run() {
@@ -34,14 +34,14 @@ trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
 
 stage=$work/stage
-mkdir -p "$stage/github_runners_exporter"
-cp "$root"/github_runners_exporter/*.py "$stage/github_runners_exporter/"
-cp "$root/deploy/remote-install.sh" "$root/deploy/github-runners-exporter.openrc" "$stage/"
-cp "$root/alerts/github-runners.rules.yml" "$stage/"
+mkdir -p "$stage/axirunners_exporter"
+cp "$root"/axirunners_exporter/*.py "$stage/axirunners_exporter/"
+cp "$root/deploy/remote-install.sh" "$root/deploy/axirunners-exporter.openrc" "$stage/"
+cp "$root/alerts/axirunners.rules.yml" "$stage/"
 cp "$key" "$stage/app.pem"
 {
     echo "export GITHUB_APP_ID=$app_id"
-    echo "export GITHUB_APP_PRIVATE_KEY_FILE=/etc/github-runners-exporter/app.pem"
+    echo "export GITHUB_APP_PRIVATE_KEY_FILE=/etc/axirunners-exporter/app.pem"
 } >"$stage/exporter.env"
 
 echo "== SSH password for $host"

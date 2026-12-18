@@ -2,7 +2,7 @@ version = 1
 
 [[annotations]]
 path = [
-    "github-runners-dashboard.json",
+    "axirunners-dashboard.json",
     "README.md",
     "uv.lock",
     ".python-version",

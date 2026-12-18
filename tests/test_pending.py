@@ -2,8 +2,8 @@
 # Copyright (C) 2026 Giovanni Manzoni
 import pytest
 
-from github_runners_exporter.model import Repo, Runner, RunnerGroup, parse_job, parse_run
-from github_runners_exporter.pending import pending_reason, run_entries, usable_runners
+from axirunners_exporter.model import Repo, Runner, RunnerGroup, parse_job, parse_run
+from axirunners_exporter.pending import pending_reason, run_entries, usable_runners
 
 
 def runner(number=1, labels=("self-hosted", "Linux"), online=True, busy=False):

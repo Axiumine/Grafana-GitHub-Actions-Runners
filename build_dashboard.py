@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Giovanni Manzoni
-"""Build github-runners-dashboard.json. Edit this file, not the JSON.
+"""Build axirunners-dashboard.json. Edit this file, not the JSON.
 
 Usage: uv run build_dashboard.py [--out PATH]
 """
@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-OUTPUT = Path(__file__).resolve().parent / "github-runners-dashboard.json"
+OUTPUT = Path(__file__).resolve().parent / "axirunners-dashboard.json"
 DATASOURCE = {"type": "prometheus", "uid": "${datasource}"}
 
 # Filters. Runner labels apply to what a runner has done; a waiting job has no runner yet.
@@ -526,9 +526,9 @@ def build() -> dict:
         ("Exporter", [(item, 6, 4) for item in health[:4]] + [(item, 12, 7) for item in health[4:]]),
     ]
     return {
-        "uid": "github-runners",
-        "title": "GitHub Actions Runners",
-        "description": "Self-hosted runners, pending jobs and their history, from github-runners-exporter.",
+        "uid": "axirunners",
+        "title": "Axirunners | GitHub Actions Runners",
+        "description": "Self-hosted runners, pending jobs and their history, from axirunners-exporter.",
         "tags": ["github", "ci"],
         "schemaVersion": 41,
         "editable": True,

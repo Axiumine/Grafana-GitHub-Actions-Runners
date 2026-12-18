@@ -14,7 +14,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Mapping
 
 API_VERSION = "2022-11-28"
-USER_AGENT = "github-runners-exporter"
+USER_AGENT = "axirunners-exporter"
 TIMEOUT = 20
 # The wait after a secondary rate limit that names no time.
 DEFAULT_BACKOFF = 60

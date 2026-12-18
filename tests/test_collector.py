@@ -3,9 +3,9 @@
 import pytest
 from conftest import LINUX, app_accounts
 
-from github_runners_exporter import collector as collector_module
-from github_runners_exporter.accounts import token_accounts
-from github_runners_exporter.client import ApiError
+from axirunners_exporter import collector as collector_module
+from axirunners_exporter.accounts import token_accounts
+from axirunners_exporter.client import ApiError
 from tools.fake_github import API, iso
 
 REFUSED = "Resource not accessible by integration"

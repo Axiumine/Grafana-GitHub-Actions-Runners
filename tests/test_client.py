@@ -9,8 +9,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from github_runners_exporter import client as client_module
-from github_runners_exporter.client import ApiError, Client, RateLimitedError, urllib_transport
+from axirunners_exporter import client as client_module
+from axirunners_exporter.client import ApiError, Client, RateLimitedError, urllib_transport
 
 BASE = "https://api.test"
 

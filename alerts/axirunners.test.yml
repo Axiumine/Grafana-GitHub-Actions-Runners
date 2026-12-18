@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Giovanni Manzoni
 rule_files:
-  - github-runners.rules.yml
+  - axirunners.rules.yml
 evaluation_interval: 1m
 
 tests:
@@ -80,7 +80,7 @@ tests:
         alertname: GithubRunnersExporterStale
         exp_alerts:
           - exp_labels: {severity: warning, owner: acme}
-            exp_annotations: {summary: "github-runners-exporter cannot read acme"}
+            exp_annotations: {summary: "axirunners-exporter cannot read acme"}
       - eval_time: 6m
         alertname: GithubApiBudgetLow
         exp_alerts:
@@ -97,4 +97,4 @@ tests:
         alertname: GithubRunnersExporterDown
         exp_alerts:
           - exp_labels: {severity: warning}
-            exp_annotations: {summary: "github-runners-exporter publishes nothing"}
+            exp_annotations: {summary: "axirunners-exporter publishes nothing"}

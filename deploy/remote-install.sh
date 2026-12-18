@@ -8,7 +8,7 @@
 set -eu
 
 S=$(cd "$(dirname "$0")" && pwd)
-NAME=github-runners-exporter
+NAME=axirunners-exporter
 LIB=/usr/lib/$NAME
 ETC=/etc/$NAME
 PROM_DIR=${PROM_DIR:-/etc/prometheus}
@@ -26,12 +26,12 @@ P=$(command -v promtool || echo /usr/local/bin/promtool)
 [ -x "$P" ] || fail "promtool not found"
 api=$(sed -n 's/^export GITHUB_API_URL=//p' "$S/exporter.env")
 wget -q -T 15 -O /dev/null "${api:-https://api.github.com}/meta" || fail "this server cannot reach the GitHub API"
-"$P" check rules "$S/github-runners.rules.yml" >/dev/null || fail "promtool rejects the alert rules"
+"$P" check rules "$S/axirunners.rules.yml" >/dev/null || fail "promtool rejects the alert rules"
 
 apk add -q --no-progress python3 py3-prometheus-client py3-jwt py3-cryptography || fail "apk add failed"
-id github-runners >/dev/null 2>&1 || {
-    addgroup -S github-runners
-    adduser -S -D -H -h /var/empty -s /sbin/nologin -G github-runners github-runners
+id axirunners >/dev/null 2>&1 || {
+    addgroup -S axirunners
+    adduser -S -D -H -h /var/empty -s /sbin/nologin -G axirunners axirunners
 }
 
 # What works now is kept until the new version has read GitHub.
@@ -58,16 +58,16 @@ restore() {
 
 rm -rf "$LIB.new"
 mkdir -p "$LIB.new"
-cp -r "$S/github_runners_exporter" "$LIB.new/"
+cp -r "$S/axirunners_exporter" "$LIB.new/"
 chmod -R u=rwX,go=rX "$LIB.new"
 rm -rf "$LIB"
 mv "$LIB.new" "$LIB"
 
 mkdir -p "$ETC"
-chown root:github-runners "$ETC"
+chown root:axirunners "$ETC"
 chmod 750 "$ETC"
 if [ -f "$S/app.pem" ]; then
-    install -m 0440 -o root -g github-runners "$S/app.pem" "$ETC/app.pem"
+    install -m 0440 -o root -g axirunners "$S/app.pem" "$ETC/app.pem"
 fi
 (
     umask 077
@@ -99,24 +99,24 @@ done
 wget -q -O - "http://127.0.0.1:$PORT/metrics" | grep '^github_exporter_missing_permission' || true
 
 mkdir -p "$PROM_DIR/rules"
-[ -e "$C.bak-github-runners" ] || cp -p "$C" "$C.bak-github-runners"
+[ -e "$C.bak-axirunners" ] || cp -p "$C" "$C.bak-axirunners"
 cp -p "$C" "$C.new"
-if ! grep -q '^ *- job_name: *["'\'']\{0,1\}github_runners' "$C.new"; then
+if ! grep -q '^ *- job_name: *["'\'']\{0,1\}axirunners' "$C.new"; then
     # Same indentation as the jobs already there; scrape_configs must be the last section (promtool checks).
     indent=$(sed -n 's/^\( *\)- job_name:.*/\1/p' "$C" | head -n 1)
     {
         echo ""
-        echo "$indent- job_name: github_runners"
+        echo "$indent- job_name: axirunners"
         echo "$indent  scrape_interval: 15s"
         echo "$indent  scrape_timeout: 10s"
         echo "$indent  static_configs:"
         echo "$indent    - targets: ['127.0.0.1:$PORT']"
     } >>"$C.new"
 fi
-rules=$PROM_DIR/rules/github-runners.yml
+rules=$PROM_DIR/rules/axirunners.yml
 rm -f "$S/rules.before"
 [ ! -e "$rules" ] || cp -p "$rules" "$S/rules.before"
-install -m 0644 "$S/github-runners.rules.yml" "$rules"
+install -m 0644 "$S/axirunners.rules.yml" "$rules"
 if "$P" check config "$C.new" >/dev/null; then
     mv "$C.new" "$C"
     rc-service prometheus reload
@@ -126,4 +126,4 @@ else
     fail "promtool rejects the new Prometheus configuration; it was not changed"
 fi
 grep -q 'rules/\*' "$C" || echo "NOTE: add $PROM_DIR/rules/*.yml to rule_files in $C for the alerts to load"
-echo "DEPLOYED: exporter running, scrape job github_runners and alert rules loaded"
+echo "DEPLOYED: exporter running, scrape job axirunners and alert rules loaded"

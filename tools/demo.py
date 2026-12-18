@@ -23,9 +23,9 @@ from pathlib import Path
 
 from prometheus_client import CollectorRegistry
 
-from github_runners_exporter.accounts import token_accounts
-from github_runners_exporter.collector import Collector
-from github_runners_exporter.metrics import History, SnapshotCollector
+from axirunners_exporter.accounts import token_accounts
+from axirunners_exporter.collector import Collector
+from axirunners_exporter.metrics import History, SnapshotCollector
 from tools.fake_github import API, FakeGitHub, iso
 
 ORG = "acme-robotics"
@@ -217,7 +217,7 @@ def backfill(now: float, hours: float, ahead: float, step: int = 30, seed: int =
             header = f"# HELP {family.name} {_escape(family.documentation)}\n# TYPE {family.name} {family.type}"
             lines = families.setdefault(family.name, [header])
             for sample in family.samples:
-                labels = {"job": "github_runners", "instance": "localhost:9504", **sample.labels}
+                labels = {"job": "axirunners", "instance": "localhost:9504", **sample.labels}
                 text = ",".join(f'{key}="{_escape(value)}"' for key, value in labels.items())
                 lines.append(f"{sample.name}{{{text}}} {sample.value} {moment}")
     return "\n".join(line for lines in families.values() for line in lines) + "\n# EOF\n"

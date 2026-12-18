@@ -66,4 +66,4 @@ until curl -fsS "http://127.0.0.1:$GRAFANA_PORT/api/health" >/dev/null 2>&1; do
     [ "$tries" -lt 90 ] || { echo "Grafana did not start" >&2; exit 1; }
     sleep 1
 done
-uv run python -m tools.import_local github-runners-dashboard.json --grafana "http://127.0.0.1:$GRAFANA_PORT"
+uv run python -m tools.import_local axirunners-dashboard.json --grafana "http://127.0.0.1:$GRAFANA_PORT"
