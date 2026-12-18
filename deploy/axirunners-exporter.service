@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Giovanni Manzoni
 #
-# Code in /usr/lib/github-runners-exporter, settings in /etc/github-runners-exporter/exporter.env:
+# Code in /usr/lib/axirunners-exporter, settings in /etc/axirunners-exporter/exporter.env:
 #   GITHUB_APP_ID=123456
-#   GITHUB_APP_PRIVATE_KEY_FILE=/run/credentials/github-runners-exporter.service/app.pem
+#   GITHUB_APP_PRIVATE_KEY_FILE=/run/credentials/axirunners-exporter.service/app.pem
 [Unit]
 Description=Prometheus exporter for GitHub Actions runners and pending jobs
 After=network-online.target
@@ -11,11 +11,11 @@ Wants=network-online.target
 
 [Service]
 DynamicUser=yes
-EnvironmentFile=/etc/github-runners-exporter/exporter.env
+EnvironmentFile=/etc/axirunners-exporter/exporter.env
 # systemd hands the key to the unprivileged service; the file itself can stay readable by root only.
-LoadCredential=app.pem:/etc/github-runners-exporter/app.pem
-Environment=PYTHONPATH=/usr/lib/github-runners-exporter PYTHONDONTWRITEBYTECODE=1
-ExecStart=/usr/bin/python3 -m github_runners_exporter
+LoadCredential=app.pem:/etc/axirunners-exporter/app.pem
+Environment=PYTHONPATH=/usr/lib/axirunners-exporter PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m axirunners_exporter
 Restart=always
 RestartSec=10
 NoNewPrivileges=yes

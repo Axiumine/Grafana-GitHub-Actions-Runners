@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Giovanni Manzoni
 from prometheus_client import CollectorRegistry
 
-from github_runners_exporter.metrics import History
+from axirunners_exporter.metrics import History
 
 
 def test_a_new_series_waits_until_prometheus_has_seen_its_zero():

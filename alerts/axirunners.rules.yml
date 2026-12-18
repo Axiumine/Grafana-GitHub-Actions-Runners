@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Giovanni Manzoni
 #
-# Alerts for github-runners-exporter. Test with: promtool test rules github-runners.test.yml
+# Alerts for axirunners-exporter. Test with: promtool test rules axirunners.test.yml
 groups:
-  - name: github-runners
+  - name: axirunners
     rules:
       - alert: GithubRunnerOffline
         expr: github_runner_online == 0
@@ -43,7 +43,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "github-runners-exporter cannot read {{ $labels.owner }}"
+          summary: "axirunners-exporter cannot read {{ $labels.owner }}"
 
       - alert: GithubRunnersExporterDown
         expr: absent(github_exporter_up)
@@ -51,7 +51,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "github-runners-exporter publishes nothing"
+          summary: "axirunners-exporter publishes nothing"
 
       - alert: GithubApiBudgetLow
         expr: github_api_rate_limit_remaining / github_api_rate_limit < 0.1

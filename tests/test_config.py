@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Giovanni Manzoni
 import pytest
 
-from github_runners_exporter.config import ConfigError, load
+from axirunners_exporter.config import ConfigError, load
 
 TOKEN = {"GITHUB_TOKEN": "t", "GITHUB_ORGS": "one, two,"}
 APP = {"GITHUB_APP_ID": "42", "GITHUB_APP_PRIVATE_KEY_FILE": "/etc/key.pem"}

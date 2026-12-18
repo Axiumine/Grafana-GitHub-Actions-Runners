@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Giovanni Manzoni
 """An in-memory GitHub API, for the tests and the demo data.
 
-A ``FakeGitHub`` is a transport for ``github_runners_exporter.client.Client``: it answers the endpoints the
+A ``FakeGitHub`` is a transport for ``axirunners_exporter.client.Client``: it answers the endpoints the
 exporter calls, with pagination, ETags and rate limit headers.
 """
 

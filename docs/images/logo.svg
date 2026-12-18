@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
-  <title id="title">Grafana GitHub Actions Runners</title>
+  <title id="title">Axirunners</title>
   <desc id="desc">A play button made of metric bars, inside the progress ring of a running job.</desc>
   <rect width="512" height="512" rx="112" fill="#2563eb"/>
   <!-- Progress ring: track, then the part already run (75%) -->

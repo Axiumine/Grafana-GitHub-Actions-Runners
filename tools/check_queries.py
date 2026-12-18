@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Giovanni Manzoni
 """Run every query of a dashboard against Prometheus and say which return data.
 
-Usage: uv run python -m tools.check_queries github-runners-dashboard.json [--prom URL] [--strict]
+Usage: uv run python -m tools.check_queries axirunners-dashboard.json [--prom URL] [--strict]
 
 Exits non-zero when a query fails, and with --strict also when one returns nothing.
 """

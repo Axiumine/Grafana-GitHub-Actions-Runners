@@ -40,6 +40,6 @@ check() {
 check "ruff check" ruff check --no-cache --output-format concise .
 check "ruff format" ruff format --no-cache --check .
 check "tests" pytest -p no:cacheprovider -q
-check "dashboard lint" python -m tools.lint_dashboard github-runners-dashboard.json
+check "dashboard lint" python -m tools.lint_dashboard axirunners-dashboard.json
 check "licensing" reuse --root . lint --quiet
 exit "$failed"

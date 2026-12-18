@@ -1,15 +1,15 @@
 #!/sbin/openrc-run
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Giovanni Manzoni
-# Settings are exported by /etc/conf.d/github-runners-exporter.
+# Settings are exported by /etc/conf.d/axirunners-exporter.
 
 description="Prometheus exporter for GitHub Actions runners and pending jobs"
 supervisor=supervise-daemon
 command=/usr/bin/python3
-command_args="-m github_runners_exporter"
-command_user="github-runners:github-runners"
-output_log=/var/log/github-runners-exporter.log
-error_log=/var/log/github-runners-exporter.log
+command_args="-m axirunners_exporter"
+command_user="axirunners:axirunners"
+output_log=/var/log/axirunners-exporter.log
+error_log=/var/log/axirunners-exporter.log
 respawn_delay=10
 respawn_max=0
 
@@ -19,5 +19,5 @@ depend() {
 }
 
 start_pre() {
-	checkpath -f -m 0640 -o github-runners:github-runners "$output_log"
+	checkpath -f -m 0640 -o axirunners:axirunners "$output_log"
 }

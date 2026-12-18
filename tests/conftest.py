@@ -3,9 +3,9 @@
 import pytest
 from prometheus_client import CollectorRegistry
 
-from github_runners_exporter.accounts import AppAccounts, token_accounts
-from github_runners_exporter.collector import Collector
-from github_runners_exporter.metrics import History, SnapshotCollector
+from axirunners_exporter.accounts import AppAccounts, token_accounts
+from axirunners_exporter.collector import Collector
+from axirunners_exporter.metrics import History, SnapshotCollector
 from tools.demo import Clock, Inline
 from tools.fake_github import API, FakeGitHub
 

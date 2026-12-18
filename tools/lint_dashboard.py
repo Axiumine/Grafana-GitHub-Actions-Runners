@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Giovanni Manzoni
 """Static checks on a built dashboard JSON.
 
-Usage: uv run python -m tools.lint_dashboard github-runners-dashboard.json
+Usage: uv run python -m tools.lint_dashboard axirunners-dashboard.json
 
 Errors: duplicate panel ids, panels that overlap or leave the 24-column grid, a data source other than the
 ``$datasource`` variable, and a query that names a metric the exporter does not publish.
@@ -16,8 +16,8 @@ from pathlib import Path
 
 from prometheus_client import CollectorRegistry
 
-from github_runners_exporter.metrics import History, SnapshotCollector
-from github_runners_exporter.model import Snapshot
+from axirunners_exporter.metrics import History, SnapshotCollector
+from axirunners_exporter.model import Snapshot
 
 DATASOURCE = {"type": "prometheus", "uid": "${datasource}"}
 METRIC = r"\bgithub_[a-z_]+(?=[{\[)\s]|$)"

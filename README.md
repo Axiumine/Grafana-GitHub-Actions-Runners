@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs/images/logo.svg" alt="Grafana GitHub Actions Runners logo" width="160" height="160">
+  <img src="docs/images/logo.svg" alt="Axirunners logo" width="160" height="160">
 </p>
 
-# Grafana GitHub Actions Runners
+# Axirunners
 
-**Your GitHub Actions runners in Grafana.** See which self-hosted runners are busy or offline, which jobs are waiting, **why** each one waits, and how long jobs
+**Axirunners puts your GitHub Actions runners in Grafana.** See which self-hosted runners are busy or offline, which jobs are waiting, **why** each one waits, and how long jobs
 queue and run. A small Prometheus exporter and a Grafana dashboard.
 
 ![Current state, pending jobs and runners (demo data)](docs/images/overview.png)
@@ -60,7 +60,7 @@ Pick one. It listens on port 9504.
 GITHUB_APP_ID=123456 EXPORTER_UID=$(id -u) docker compose -f deploy/compose.yaml up -d
 ```
 
-The same image is published as `ghcr.io/axiumine/github-runners-exporter` for amd64 and arm64.
+The same image is published as `ghcr.io/axiumine/axirunners-exporter` for amd64 and arm64.
 
 **An Alpine Prometheus server** (OpenRC): installs the exporter, adds the scrape job and the alert rules, and changes
 nothing in Prometheus unless the exporter works and `promtool` accepts the new configuration.
@@ -69,23 +69,23 @@ nothing in Prometheus unless the exporter works and `promtool` accepts the new c
 SSH_PORT=22 deploy/install-prometheus-vm.sh user@prometheus.example APP_ID path/to/key.pem
 ```
 
-**systemd:** see [deploy/github-runners-exporter.service](deploy/github-runners-exporter.service). Needs Python 3.12,
+**systemd:** see [deploy/axirunners-exporter.service](deploy/axirunners-exporter.service). Needs Python 3.12,
 `prometheus_client` and `PyJWT` with `cryptography`.
 
 ### 3. Prometheus and Grafana
 
 ```yaml
 scrape_configs:
-  - job_name: github_runners
+  - job_name: axirunners
     scrape_interval: 15s
     static_configs:
       - targets: ["localhost:9504"]
 rule_files:
-  - rules/github-runners.yml # a copy of alerts/github-runners.rules.yml
+  - rules/axirunners.yml # a copy of alerts/axirunners.rules.yml
 ```
 
 In Grafana: **Dashboards → New → Import**, upload
-[github-runners-dashboard.json](github-runners-dashboard.json), pick your Prometheus data source.
+[axirunners-dashboard.json](axirunners-dashboard.json), pick your Prometheus data source.
 
 ## Settings
 
@@ -131,7 +131,7 @@ git config core.hooksPath .githooks   # ruff, tests at 100% coverage, dashboard 
 uv run pytest
 uv run build_dashboard.py             # edit build_dashboard.py, never the JSON
 tools/demo_stack.sh up                # Prometheus and Grafana with invented data, http://127.0.0.1:19505
-promtool test rules alerts/github-runners.test.yml
+promtool test rules alerts/axirunners.test.yml
 ```
 
 ## License

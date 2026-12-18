@@ -4,7 +4,7 @@
 # GITHUB_APP_ID=... docker compose -f deploy/compose.yaml up -d
 # The container user must be able to read app.pem: set EXPORTER_UID to the file's owner.
 services:
-  github-runners-exporter:
+  axirunners-exporter:
     build: ..
     restart: unless-stopped
     user: "${EXPORTER_UID:-65534}"

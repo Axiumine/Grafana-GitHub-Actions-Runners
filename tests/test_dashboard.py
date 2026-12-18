@@ -13,7 +13,7 @@ import build_dashboard
 from tools import check_queries, import_local, lint_dashboard
 
 ROOT = Path(__file__).resolve().parent.parent
-DASHBOARD = ROOT / "github-runners-dashboard.json"
+DASHBOARD = ROOT / "axirunners-dashboard.json"
 
 
 def test_committed_dashboard_is_what_the_builder_makes(tmp_path):

@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Giovanni Manzoni
 """Import a dashboard into a local test Grafana with basic auth.
 
-Usage: uv run python -m tools.import_local github-runners-dashboard.json [--grafana URL]
+Usage: uv run python -m tools.import_local axirunners-dashboard.json [--grafana URL]
 """
 
 import argparse

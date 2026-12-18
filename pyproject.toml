@@ -4,7 +4,7 @@
 # uv project for the exporter, the dashboard generator and their tools -- not a published package.
 
 [project]
-name = "grafana-github-actions-runners"
+name = "axirunners"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
@@ -38,7 +38,7 @@ line-length = 120
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "PIE", "PERF", "RET", "ISC", "N", "A", "ARG", "DTZ", "EXE", "PGH", "PLE", "PLW", "FURB", "RUF"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["github_runners_exporter", "tools", "build_dashboard"]
+known-first-party = ["axirunners_exporter", "tools", "build_dashboard"]
 
 [tool.pytest.ini_options]
 minversion = "9.0"
@@ -50,7 +50,7 @@ filterwarnings = ["error"]
 
 [tool.coverage.run]
 branch = true
-source = ["build_dashboard", "github_runners_exporter", "tools"]
+source = ["build_dashboard", "axirunners_exporter", "tools"]
 
 [tool.coverage.report]
 include_namespace_packages = true
