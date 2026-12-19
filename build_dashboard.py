@@ -116,7 +116,8 @@ def timeseries(
     custom = {
         "drawStyle": "bars" if bars else "line",
         "lineWidth": 1 if bars else 2,
-        "fillOpacity": 80 if bars else 25 if stack else 0,
+        "fillOpacity": 80 if bars else 30,
+        "gradientMode": "none" if bars else "opacity",
         "showPoints": "never",
         "spanNulls": False,
         "stacking": {"group": "A", "mode": "normal" if stack else "none"},
@@ -357,6 +358,7 @@ def load_panels() -> list[dict]:
     ] + [
         override(
             "Total",
+            ("custom.fillOpacity", 0),
             ("custom.lineWidth", 1),
             ("custom.lineStyle", {"fill": "dash", "dash": [10, 10]}),
             fixed("text"),
