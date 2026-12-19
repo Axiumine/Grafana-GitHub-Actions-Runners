@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Giovanni Manzoni
 """A small GitHub REST client: conditional requests, pagination and rate limits."""
 
+import contextlib
 import http.client
 import json
 import re
@@ -10,7 +11,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from collections.abc import Callable, Mapping
 
 API_VERSION = "2022-11-28"
@@ -80,6 +81,7 @@ class Client:
         transport: Transport = urllib_transport,
         clock: Callable[[], float] = time.time,
         cache_size: int = 4096,
+        max_per_hour: int = 0,
     ):
         self.base_url = base_url
         self._token = token
@@ -92,6 +94,9 @@ class Client:
         self.limit: int | None = None
         self.remaining: int | None = None
         self.reset_at: float | None = None
+        # A limit of our own, below GitHub's: requests that count (not the 304 answers) in the last hour. 0 = none.
+        self.max_per_hour = max_per_hour
+        self._spent: deque[float] = deque()
         self.counts = {"fresh": 0, "not_modified": 0, "error": 0}
 
     def get(self, path: str, parse: Callable):
@@ -118,7 +123,22 @@ class Client:
         with self._lock:
             self.counts[result] += 1
 
+    def _reserve(self) -> float | None:
+        """Take one of the ``max_per_hour`` requests, or say when the oldest one is an hour old."""
+        if not self.max_per_hour:
+            return None
+        now = self._clock()
+        with self._lock:
+            while self._spent and self._spent[0] <= now - 3600:
+                self._spent.popleft()
+            if len(self._spent) >= self.max_per_hour:
+                message = f"own limit of {self.max_per_hour} requests per hour reached"
+                raise RateLimitedError(0, message, self._spent[0] + 3600)
+            self._spent.append(now)
+        return now
+
     def _send(self, method: str, url: str, extra: Mapping[str, str]) -> tuple[int, dict[str, str], bytes]:
+        reserved = self._reserve()
         headers = {
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {self._token()}",
@@ -127,6 +147,9 @@ class Client:
             **extra,
         }
         status, response_headers, body = self._transport(method, url, headers)
+        if status == 304 and reserved is not None:  # GitHub does not count it, nor do we
+            with self._lock, contextlib.suppress(ValueError):
+                self._spent.remove(reserved)
         if "x-ratelimit-remaining" in response_headers:
             self.remaining = int(response_headers["x-ratelimit-remaining"])
             self.limit = int(response_headers["x-ratelimit-limit"])

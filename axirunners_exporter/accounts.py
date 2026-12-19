@@ -25,10 +25,18 @@ class Account:
 
 
 def token_accounts(
-    orgs: tuple[str, ...], token: str, base_url: str, transport: Transport, clock: Callable[[], float]
+    orgs: tuple[str, ...],
+    token: str,
+    base_url: str,
+    transport: Transport,
+    clock: Callable[[], float],
+    max_per_hour: int = 0,
 ) -> Callable[[], list[Account]]:
     accounts = [
-        Account(org, True, Client(base_url, lambda: token, transport, clock), installation=False) for org in orgs
+        Account(
+            org, True, Client(base_url, lambda: token, transport, clock, max_per_hour=max_per_hour), installation=False
+        )
+        for org in orgs
     ]
     return lambda: accounts
 
@@ -42,6 +50,7 @@ class AppAccounts:
         transport: Transport,
         clock: Callable[[], float],
         refresh_interval: float,
+        max_per_hour: int = 0,
     ):
         self._app_id = app_id
         self._key = private_key
@@ -49,6 +58,7 @@ class AppAccounts:
         self._transport = transport
         self._clock = clock
         self._interval = refresh_interval
+        self._max_per_hour = max_per_hour
         self._app = Client(base_url, self._jwt, transport, clock)
         # Kept between refreshes: each client holds its ETag cache.
         self._by_id: dict[int, Account] = {}
@@ -81,7 +91,7 @@ class AppAccounts:
                     cached.update(token=body["token"], expires=parse_time(body["expires_at"]))
                 return cached["token"]
 
-        client = Client(self._base_url, token, self._transport, self._clock)
+        client = Client(self._base_url, token, self._transport, self._clock, max_per_hour=self._max_per_hour)
         return Account(owner, is_org, client, installation=True)
 
 

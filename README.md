@@ -98,6 +98,8 @@ In Grafana: **Dashboards → New → Import**, upload
 | `POLL_INTERVAL` | `30` | seconds between polls of runners and active repositories |
 | `SLOW_INTERVAL` | `600` | seconds between polls of quiet repositories |
 | `SWEEP_INTERVAL` | `3600` | seconds between searches for old unfinished runs |
+| `RESERVE_PERCENT` | `10` | below this share (0 to 90) of GitHub's hourly allowance, only unfinished runs are followed |
+| `MAX_REQUESTS_PER_HOUR` | `0` | a limit of your own, below GitHub's: the requests that count in any hour (unchanged 304 answers do not). `0` means only GitHub's limit applies |
 | `WORKERS` | `8` | repositories polled at once |
 | `LOG_LEVEL` | `INFO` | |
 
@@ -115,6 +117,10 @@ In Grafana: **Dashboards → New → Import**, upload
   allowance refills at once, one hour after the first request of the window. GitHub does not sell more. A normal
   setup uses a small part of it: 100 repositories take about 80 counted requests per hour. When it runs out, GitHub
   answers 403 or 429 and the exporter waits for the refill.
+- **You set how much it uses.** Poll less often with `POLL_INTERVAL`, `SLOW_INTERVAL` and `SWEEP_INTERVAL`, keep a
+  share back with `RESERVE_PERCENT`, or give the exporter a ceiling of its own with `MAX_REQUESTS_PER_HOUR`. When it
+  reaches that ceiling it waits (and shows as down) until its oldest counted request is an hour old. Keep the ceiling
+  above the number of repositories: the first poll after a start asks about each one.
 - A token shares its hourly budget with everything else you use it for; a GitHub App has its own.
 
 ## Metrics

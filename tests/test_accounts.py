@@ -3,13 +3,20 @@
 import jwt
 from conftest import app_accounts
 
-from axirunners_exporter.accounts import token_accounts
+from axirunners_exporter.accounts import AppAccounts, token_accounts
 from tools.fake_github import API
 
 
 def test_token_accounts(world):
     accounts = token_accounts(("a", "b"), "t", API, world.fake, world.clock)()
     assert [(a.owner, a.is_org, a.installation) for a in accounts] == [("a", True, False), ("b", True, False)]
+
+
+def test_the_own_limit_reaches_every_client(world, rsa_key):
+    assert token_accounts(("a",), "t", API, world.fake, world.clock, max_per_hour=7)()[0].client.max_per_hour == 7
+    world.fake.add_org("someone", is_org=False)
+    provider = AppAccounts("42", rsa_key[0], API, world.fake, world.clock, 600, max_per_hour=9)
+    assert {account.client.max_per_hour for account in provider()} == {9}
 
 
 def test_app_lists_installations(world, rsa_key):

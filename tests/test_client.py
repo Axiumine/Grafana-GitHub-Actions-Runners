@@ -50,6 +50,28 @@ def test_reads_when_the_allowance_refills():
     assert api.reset_at == 1700003600.0
 
 
+def test_stops_at_its_own_hourly_limit():
+    now = [1000.0]
+    script = Script((200, {}, [1]), (200, {}, [2]), (200, {}, [3]))
+    api = Client(BASE, lambda: "secret", script, clock=lambda: now[0], max_per_hour=2)
+    api.get("/a", list)
+    now[0] += 10
+    api.get("/b", list)
+    with pytest.raises(RateLimitedError, match="own limit of 2 requests per hour") as stopped:
+        api.get("/c", list)
+    assert stopped.value.retry_at == 1000.0 + 3600
+    assert len(script.requests) == 2
+    now[0] = 1000.0 + 3600  # the first request is an hour old
+    assert api.get("/c", list) == [3]
+
+
+def test_unchanged_answers_do_not_use_the_own_limit():
+    script = Script((200, {"etag": '"1"'}, [1]), (304, {}, b""), (304, {}, b""), (304, {}, b""))
+    api = client(script, max_per_hour=2)
+    assert [api.get("/x", list) for _ in range(4)] == [[1]] * 4
+    assert api.counts == {"fresh": 1, "not_modified": 3, "error": 0}
+
+
 def test_reuses_the_cached_value_on_304():
     script = Script((200, {"etag": '"1"'}, [1]), (304, {}, b""))
     api = client(script)

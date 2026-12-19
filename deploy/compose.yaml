@@ -11,6 +11,12 @@ services:
     environment:
       GITHUB_APP_ID: ${GITHUB_APP_ID:?set the App ID}
       GITHUB_APP_PRIVATE_KEY_FILE: /run/secrets/app.pem
+      # Optional, empty means the default (see the README, Settings).
+      POLL_INTERVAL: ${POLL_INTERVAL:-}
+      SLOW_INTERVAL: ${SLOW_INTERVAL:-}
+      SWEEP_INTERVAL: ${SWEEP_INTERVAL:-}
+      RESERVE_PERCENT: ${RESERVE_PERCENT:-}
+      MAX_REQUESTS_PER_HOUR: ${MAX_REQUESTS_PER_HOUR:-}
     volumes:
       - ${GITHUB_APP_KEY:-./app.pem}:/run/secrets/app.pem:ro
     ports:

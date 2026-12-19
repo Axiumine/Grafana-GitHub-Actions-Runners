@@ -32,11 +32,21 @@ def build(
 ) -> Collector:
     if config.app_id:
         key = Path(config.app_key_file).read_text(encoding="utf-8")
-        accounts = AppAccounts(config.app_id, key, config.api_url, transport, clock, config.slow_interval)
+        accounts = AppAccounts(
+            config.app_id, key, config.api_url, transport, clock, config.slow_interval, config.max_requests_per_hour
+        )
     else:
-        accounts = token_accounts(config.orgs, config.token, config.api_url, transport, clock)
+        accounts = token_accounts(
+            config.orgs, config.token, config.api_url, transport, clock, config.max_requests_per_hour
+        )
     collector = Collector(
-        accounts, History(registry, clock), clock, executor, config.slow_interval, config.sweep_interval
+        accounts,
+        History(registry, clock),
+        clock,
+        executor,
+        config.slow_interval,
+        config.sweep_interval,
+        config.reserve_percent / 100,
     )
     registry.register(SnapshotCollector(collector.snapshot))
     return collector
