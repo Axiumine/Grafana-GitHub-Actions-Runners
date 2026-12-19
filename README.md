@@ -30,6 +30,34 @@ The whole dashboard: [screenshot](docs/images/dashboard.png).
 | GitHub-hosted queue | Waiting for one of GitHub's machines. |
 | No jobs yet | The run is queued and GitHub has created no job for it. |
 
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph GH["GitHub"]
+        APP["GitHub App<br/>read-only, no webhook"]
+        API["REST API<br/>runners, runs, jobs"]
+    end
+
+    subgraph HOST["Your monitoring server"]
+        AX["Axirunners exporter<br/>polls every 30 s<br/>listens on 127.0.0.1:9504"]
+        PROM[("Prometheus<br/>keeps the history")]
+        GRAF["Grafana<br/>Axirunners dashboard"]
+        ALERT["Alertmanager<br/>optional"]
+    end
+
+    CHAT["Telegram, e-mail, ..."]
+
+    AX -- "1. signs a JWT, gets a one-hour token" --> APP
+    AX -- "2. asks what changed (answers of 'not modified' are free)" --> API
+    PROM -- "3. scrapes /metrics every 15 s" --> AX
+    GRAF -- "4. runs queries" --> PROM
+    PROM -- "5. evaluates the alert rules" --> ALERT
+    ALERT -- "6. sends the message" --> CHAT
+```
+
+The exporter asks GitHub about runners, runs and jobs and turns the answer into metrics. It keeps nothing on disk: Prometheus stores the numbers, Grafana draws them, and Alertmanager (if you run one) sends the alerts. Nothing reaches your server from outside: the exporter only makes calls to GitHub, so no webhook and no open port are needed.
+
 ## Setup
 
 ### 1. Create a GitHub App
