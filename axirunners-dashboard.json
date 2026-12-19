@@ -1318,7 +1318,7 @@
     {
       "type": "timeseries",
       "title": "Waiting jobs by reason",
-      "description": "",
+      "description": "The coloured bands are stacked: the top edge of a band is its own count plus the bands under it, and the dashed line is the total. Hover for the exact number of each reason, or click a name in the legend to see one reason alone.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1335,6 +1335,18 @@
           "range": true,
           "instant": false,
           "legendFormat": "{{reason}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "count(github_job_pending_since_seconds{owner=~\"$owner\",repo=~\"$repo\"})",
+          "refId": "B",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "legendFormat": "Total"
         }
       ],
       "fieldConfig": {
@@ -1505,6 +1517,46 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Total"
+            },
+            "properties": [
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
                 }
               }
             ]

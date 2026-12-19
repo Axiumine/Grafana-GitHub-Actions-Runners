@@ -344,12 +344,27 @@ def state_timeline() -> dict:
 def load_panels() -> list[dict]:
     reasons = timeseries(
         "Waiting jobs by reason",
-        [target(f"count by (reason) ({PENDING})", "{{reason}}")],
+        [
+            target(f"count by (reason) ({PENDING})", "{{reason}}", ref="A"),
+            target(f"count({PENDING})", "Total", ref="B"),
+        ],
         "none",
+        "The coloured bands are stacked: the top edge of a band is its own count plus the bands under it, and the "
+        "dashed line is the total. Hover for the exact number of each reason, or click a name in the legend to see "
+        "one reason alone.",
         stack=True,
     )
     reasons["fieldConfig"]["overrides"] = [
         override(key, ("displayName", text), fixed(color)) for key, (text, color) in REASONS.items()
+    ] + [
+        override(
+            "Total",
+            ("custom.stacking", {"group": "A", "mode": "none"}),
+            ("custom.fillOpacity", 0),
+            ("custom.lineWidth", 1),
+            ("custom.lineStyle", {"fill": "dash", "dash": [10, 10]}),
+            fixed("text"),
+        )
     ]
     capacity = timeseries(
         "Runners online and busy",
