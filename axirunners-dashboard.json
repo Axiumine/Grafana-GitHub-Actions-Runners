@@ -1318,7 +1318,7 @@
     {
       "type": "timeseries",
       "title": "Waiting jobs by reason",
-      "description": "",
+      "description": "One line per reason, each at its own count; the dashed line is the total. Click a name in the legend to see one reason alone.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1335,6 +1335,18 @@
           "range": true,
           "instant": false,
           "legendFormat": "{{reason}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "count(github_job_pending_since_seconds{owner=~\"$owner\",repo=~\"$repo\"})",
+          "refId": "B",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "legendFormat": "Total"
         }
       ],
       "fieldConfig": {
@@ -1343,12 +1355,12 @@
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 25,
+            "fillOpacity": 0,
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
               "group": "A",
-              "mode": "normal"
+              "mode": "none"
             }
           },
           "min": 0,
@@ -1505,6 +1517,35 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Total"
+            },
+            "properties": [
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
                 }
               }
             ]
@@ -2375,8 +2416,8 @@
     },
     {
       "type": "timeseries",
-      "title": "GitHub API requests left",
-      "description": "",
+      "title": "GitHub API requests left this hour",
+      "description": "GitHub sets this limit, not Axirunners. A GitHub App installation gets 5,000 requests per hour, plus 50 for each repository above 20, up to 12,500 (15,000 on GitHub Enterprise Cloud); GitHub does not sell more. The whole allowance refills in one step, so the line saws. Answers of 'not modified' are free. If it runs out, GitHub refuses requests until the refill and the exporter waits. To use less, keep a share back, or set a ceiling of your own, see POLL_INTERVAL, SLOW_INTERVAL, SWEEP_INTERVAL, RESERVE_PERCENT and MAX_REQUESTS_PER_HOUR in the README.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2392,7 +2433,19 @@
           "editorMode": "code",
           "range": true,
           "instant": false,
-          "legendFormat": "{{owner}}"
+          "legendFormat": "left"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "github_api_rate_limit{owner=~\"$owner\"}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "legendFormat": "allowed per hour"
         }
       ],
       "fieldConfig": {
@@ -2429,10 +2482,70 @@
       "gridPos": {
         "x": 0,
         "y": 72,
-        "w": 12,
+        "w": 8,
         "h": 7
       },
       "id": 30
+    },
+    {
+      "type": "stat",
+      "title": "Allowance refills in",
+      "description": "GitHub counts API requests in one-hour windows and refills the whole allowance at once, whatever you used.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "clamp_min(max(github_api_rate_limit_reset_timestamp_seconds{owner=~\"$owner\"}) - time(), 0)",
+          "refId": "A",
+          "editorMode": "code",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 72,
+        "w": 4,
+        "h": 7
+      },
+      "id": 31
     },
     {
       "type": "timeseries",
@@ -2539,7 +2652,7 @@
         "w": 12,
         "h": 7
       },
-      "id": 31
+      "id": 32
     }
   ]
 }

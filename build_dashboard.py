@@ -344,12 +344,23 @@ def state_timeline() -> dict:
 def load_panels() -> list[dict]:
     reasons = timeseries(
         "Waiting jobs by reason",
-        [target(f"count by (reason) ({PENDING})", "{{reason}}")],
+        [
+            target(f"count by (reason) ({PENDING})", "{{reason}}", ref="A"),
+            target(f"count({PENDING})", "Total", ref="B"),
+        ],
         "none",
-        stack=True,
+        "One line per reason, each at its own count; the dashed line is the total. Click a name in the legend to see "
+        "one reason alone.",
     )
     reasons["fieldConfig"]["overrides"] = [
         override(key, ("displayName", text), fixed(color)) for key, (text, color) in REASONS.items()
+    ] + [
+        override(
+            "Total",
+            ("custom.lineWidth", 1),
+            ("custom.lineStyle", {"fill": "dash", "dash": [10, 10]}),
+            fixed("text"),
+        )
     ]
     capacity = timeseries(
         "Runners online and busy",
@@ -463,9 +474,27 @@ def health_panels() -> list[dict]:
             description="GitHub refused something the exporter asked for; see the exporter's log.",
         ),
         timeseries(
-            "GitHub API requests left",
-            [target(f"github_api_rate_limit_remaining{{{OWNER}}}", "{{owner}}")],
+            "GitHub API requests left this hour",
+            [
+                target(f"github_api_rate_limit_remaining{{{OWNER}}}", "left"),
+                target(f"github_api_rate_limit{{{OWNER}}}", "allowed per hour"),
+            ],
             "none",
+            "GitHub sets this limit, not Axirunners. A GitHub App installation gets 5,000 requests per "
+            "hour, plus 50 for each repository above 20, up to 12,500 (15,000 on GitHub Enterprise "
+            "Cloud); GitHub does not sell more. The whole allowance refills in one step, so the line "
+            "saws. Answers of 'not modified' are free. If it runs out, GitHub refuses requests until the "
+            "refill and the exporter waits. To use less, keep a share back, or set a ceiling of your "
+            "own, see POLL_INTERVAL, SLOW_INTERVAL, SWEEP_INTERVAL, RESERVE_PERCENT and "
+            "MAX_REQUESTS_PER_HOUR in the README.",
+        ),
+        stat(
+            "Allowance refills in",
+            f"clamp_min(max(github_api_rate_limit_reset_timestamp_seconds{{{OWNER}}}) - time(), 0)",
+            calm,
+            unit="s",
+            description="GitHub counts API requests in one-hour windows and refills the whole allowance at once, "
+            "whatever you used.",
         ),
         requests,
     ]
@@ -523,7 +552,10 @@ def build() -> dict:
         ("Runners", [(runners_table(), 24, 8), (state_timeline(), 24, 4)]),
         ("Load", [(item, 12, 8) for item in load_panels()]),
         ("History (since the exporter started)", [(item, 12, 9) for item in history_panels()]),
-        ("Exporter", [(item, 6, 4) for item in health[:4]] + [(item, 12, 7) for item in health[4:]]),
+        (
+            "Exporter",
+            [(item, 6, 4) for item in health[:4]] + [(health[4], 8, 7), (health[5], 4, 7), (health[6], 12, 7)],
+        ),
     ]
     return {
         "uid": "axirunners",

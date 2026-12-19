@@ -103,6 +103,7 @@ class Collector:
         executor: Executor,
         slow_interval: float = 600,
         sweep_interval: float = 3600,
+        reserve: float = LOW_BUDGET,
     ):
         self._accounts = accounts
         self._history = history
@@ -110,6 +111,7 @@ class Collector:
         self._executor = executor
         self._slow = slow_interval
         self._sweep = sweep_interval
+        self._reserve = reserve
         self._states: dict[str, AccountState] = {}
         self._recorded: dict[tuple, None] = {}
         self._lock = threading.Lock()
@@ -149,7 +151,7 @@ class Collector:
                 self._refresh_org_runners(state, now)
             due = [repo for repo in state.repos.values() if self._is_due(repo, now)]
             client = state.account.client
-            if client.limit and client.remaining < client.limit * LOW_BUDGET:
+            if client.limit and client.remaining < client.limit * self._reserve:
                 log.warning(
                     "%s: %d API requests left, following unfinished runs only", client.base_url, client.remaining
                 )
@@ -455,6 +457,7 @@ class Collector:
                     rate_limit=client.limit,
                     rate_remaining=client.remaining,
                     requests=tuple(client.counts.items()),
+                    rate_reset=client.reset_at,
                 )
             )
         return Snapshot(tuple(runners), tuple(pending.values()), tuple(running.values()), tuple(health))

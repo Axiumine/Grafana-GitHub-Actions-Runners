@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Giovanni Manzoni
 import pytest
-from conftest import LINUX, app_accounts
+from conftest import LINUX, Inline, app_accounts
 
 from axirunners_exporter import collector as collector_module
 from axirunners_exporter.accounts import token_accounts
 from axirunners_exporter.client import ApiError
+from axirunners_exporter.collector import Collector
+from axirunners_exporter.metrics import History, SnapshotCollector
 from tools.fake_github import API, iso
 
 REFUSED = "Resource not accessible by integration"
@@ -46,6 +48,7 @@ def test_runners_pending_and_running(world):
     assert world.value("github_exporter_up", owner="acme") == 1
     assert world.value("github_exporter_repos", owner="acme") == 1
     assert world.value("github_api_rate_limit", owner="acme") == 5000
+    assert world.value("github_api_rate_limit_reset_timestamp_seconds", owner="acme") > 0
     assert world.value("github_api_requests_total", owner="acme", result="fresh") > 0
 
 
@@ -251,6 +254,23 @@ def test_low_budget_follows_unfinished_runs_only(world):
     world.poll()
     assert "/repos/acme/busy/actions/runs" in world.paths()
     assert "/repos/acme/idle/actions/runs" not in world.paths()
+
+
+def test_the_reserve_is_set_by_the_user(world):
+    world._collector = Collector(
+        world.accounts, History(world.registry, world.clock), world.clock, Inline(), reserve=0.01
+    )
+    world.registry.register(SnapshotCollector(world._collector.snapshot))
+    busy, idle = world.repo("busy"), world.repo("idle")
+    world.fake.add_run(busy)
+    world.poll()
+    world.fake.limit, world.fake.remaining = 5000, 100  # 2%: over the 1% kept back
+    world.fake.add_run(busy)
+    world.poll()
+    world.fake.calls.clear()
+    world.poll()
+    assert "/repos/acme/idle/actions/runs" in world.paths()
+    assert idle.runs == {}
 
 
 def test_a_refused_permission_is_reported_and_asked_again_later(world):

@@ -22,11 +22,13 @@ class Config:
     poll_interval: float
     slow_interval: float
     sweep_interval: float
+    reserve_percent: int
+    max_requests_per_hour: int
     workers: int
     log_level: str
 
 
-def _number(env: Mapping[str, str], name: str, default: int, minimum: int) -> int:
+def _number(env: Mapping[str, str], name: str, default: int, minimum: int, maximum: int | None = None) -> int:
     raw = env.get(name, "").strip()
     if not raw:
         return default
@@ -36,6 +38,8 @@ def _number(env: Mapping[str, str], name: str, default: int, minimum: int) -> in
         raise ConfigError(f"{name} must be a whole number, not {raw!r}") from None
     if value < minimum:
         raise ConfigError(f"{name} must be at least {minimum}")
+    if maximum is not None and value > maximum:
+        raise ConfigError(f"{name} must be at most {maximum}")
     return value
 
 
@@ -54,6 +58,8 @@ def load(env: Mapping[str, str]) -> Config:
         poll_interval=_number(env, "POLL_INTERVAL", 30, 5),
         slow_interval=_number(env, "SLOW_INTERVAL", 600, 30),
         sweep_interval=_number(env, "SWEEP_INTERVAL", 3600, 60),
+        reserve_percent=_number(env, "RESERVE_PERCENT", 10, 0, 90),
+        max_requests_per_hour=_number(env, "MAX_REQUESTS_PER_HOUR", 0, 0),
         workers=_number(env, "WORKERS", 8, 1),
         log_level=text("LOG_LEVEL", "INFO").upper(),
     )
