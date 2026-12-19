@@ -553,7 +553,7 @@ def build() -> dict:
     sections = [
         ("Now", [(tile, 3, 4) for tile in now_tiles()]),
         ("Waiting", [(pending_table(), 24, 11)]),
-        ("Runners", [(runners_table(), 24, 8), (state_timeline(), 24, 8)]),
+        ("Runners", [(runners_table(), 24, 8), (state_timeline(), 24, 4)]),
         ("Load", [(item, 12, 8) for item in load_panels()]),
         ("History (since the exporter started)", [(item, 12, 9) for item in history_panels()]),
         (
