@@ -455,6 +455,7 @@ class Collector:
                     rate_limit=client.limit,
                     rate_remaining=client.remaining,
                     requests=tuple(client.counts.items()),
+                    rate_reset=client.reset_at,
                 )
             )
         return Snapshot(tuple(runners), tuple(pending.values()), tuple(running.values()), tuple(health))

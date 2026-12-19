@@ -207,6 +207,7 @@ class AccountHealth:
     rate_limit: int | None
     rate_remaining: int | None
     requests: tuple[tuple[str, int], ...]
+    rate_reset: float | None = None
 
 
 @dataclass(frozen=True)

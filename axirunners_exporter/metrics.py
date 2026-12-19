@@ -169,6 +169,7 @@ def _health(snapshot: Snapshot):
     missing = gauge("github_exporter_missing_permission", "A permission GitHub refused.", "permission")
     limit = gauge("github_api_rate_limit", "API requests allowed per hour.")
     remaining = gauge("github_api_rate_limit_remaining", "API requests left in this hour.")
+    reset = gauge("github_api_rate_limit_reset_timestamp_seconds", "When the hourly API allowance refills.")
     requests = CounterMetricFamily("github_api_requests", "API requests made.", labels=["owner", "result"])
     for account in snapshot.accounts:
         owner = [account.owner]
@@ -181,6 +182,8 @@ def _health(snapshot: Snapshot):
         if account.rate_limit is not None:
             limit.add_metric(owner, account.rate_limit)
             remaining.add_metric(owner, account.rate_remaining)
+        if account.rate_reset is not None:
+            reset.add_metric(owner, account.rate_reset)
         for result, count in account.requests:
             requests.add_metric([account.owner, result], count)
-    yield from (up, success, repos, failed, missing, limit, remaining, requests)
+    yield from (up, success, repos, failed, missing, limit, remaining, reset, requests)

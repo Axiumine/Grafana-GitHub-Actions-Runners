@@ -2375,8 +2375,8 @@
     },
     {
       "type": "timeseries",
-      "title": "GitHub API requests left",
-      "description": "",
+      "title": "GitHub API requests left this hour",
+      "description": "What is left of this hour's allowance. It refills to the full limit in one step at the reset, so the line saws. Answers of 'not modified' are free.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2392,7 +2392,19 @@
           "editorMode": "code",
           "range": true,
           "instant": false,
-          "legendFormat": "{{owner}}"
+          "legendFormat": "left"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "github_api_rate_limit{owner=~\"$owner\"}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "legendFormat": "allowed per hour"
         }
       ],
       "fieldConfig": {
@@ -2429,10 +2441,70 @@
       "gridPos": {
         "x": 0,
         "y": 76,
-        "w": 12,
+        "w": 8,
         "h": 7
       },
       "id": 30
+    },
+    {
+      "type": "stat",
+      "title": "Allowance refills in",
+      "description": "GitHub counts API requests in one-hour windows and refills the whole allowance at once.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "clamp_min(max(github_api_rate_limit_reset_timestamp_seconds{owner=~\"$owner\"}) - time(), 0)",
+          "refId": "A",
+          "editorMode": "code",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 76,
+        "w": 4,
+        "h": 7
+      },
+      "id": 31
     },
     {
       "type": "timeseries",
@@ -2539,7 +2611,7 @@
         "w": 12,
         "h": 7
       },
-      "id": 31
+      "id": 32
     }
   ]
 }

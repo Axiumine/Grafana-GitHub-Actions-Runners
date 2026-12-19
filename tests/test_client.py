@@ -38,6 +38,16 @@ def test_sends_the_token_and_reads_the_rate_limit():
     assert api.get("/x", dict) == {"a": 1}
     assert script.requests[0][2]["Authorization"] == "Bearer secret"
     assert (api.remaining, api.limit, api.counts["fresh"]) == (7, 60, 1)
+    assert api.reset_at is None
+
+
+def test_reads_when_the_allowance_refills():
+    script = Script(
+        (200, {"x-ratelimit-remaining": "7", "x-ratelimit-limit": "60", "x-ratelimit-reset": "1700003600"}, {})
+    )
+    api = client(script)
+    api.get("/x", dict)
+    assert api.reset_at == 1700003600.0
 
 
 def test_reuses_the_cached_value_on_304():

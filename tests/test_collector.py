@@ -46,6 +46,7 @@ def test_runners_pending_and_running(world):
     assert world.value("github_exporter_up", owner="acme") == 1
     assert world.value("github_exporter_repos", owner="acme") == 1
     assert world.value("github_api_rate_limit", owner="acme") == 5000
+    assert world.value("github_api_rate_limit_reset_timestamp_seconds", owner="acme") > 0
     assert world.value("github_api_requests_total", owner="acme", result="fresh") > 0
 
 

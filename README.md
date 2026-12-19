@@ -109,7 +109,12 @@ In Grafana: **Dashboards → New → Import**, upload
 - **Rate limit.** Repositories with something going on (unfinished runs, a push in the last day, a run in the last
   hour, their own runners) are polled every `POLL_INTERVAL`, the others every `SLOW_INTERVAL`. Requests are
   conditional, and GitHub does not count an unchanged answer. Under 10% of the budget only unfinished runs are
-  followed. The dashboard shows what is left.
+  followed. The dashboard shows what is left and when the allowance refills.
+- **How big the budget is.** A GitHub App installation gets 5,000 requests per hour, plus 50 for each repository above
+  20 (and for each user above 20), up to 12,500; an organization on GitHub Enterprise Cloud gets 15,000. The whole
+  allowance refills at once, one hour after the first request of the window. GitHub does not sell more. A normal
+  setup uses a small part of it: 100 repositories take about 80 counted requests per hour. When it runs out, GitHub
+  answers 403 or 429 and the exporter waits for the refill.
 - A token shares its hourly budget with everything else you use it for; a GitHub App has its own.
 
 ## Metrics

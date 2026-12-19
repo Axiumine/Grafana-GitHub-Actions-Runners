@@ -463,9 +463,21 @@ def health_panels() -> list[dict]:
             description="GitHub refused something the exporter asked for; see the exporter's log.",
         ),
         timeseries(
-            "GitHub API requests left",
-            [target(f"github_api_rate_limit_remaining{{{OWNER}}}", "{{owner}}")],
+            "GitHub API requests left this hour",
+            [
+                target(f"github_api_rate_limit_remaining{{{OWNER}}}", "left"),
+                target(f"github_api_rate_limit{{{OWNER}}}", "allowed per hour"),
+            ],
             "none",
+            "What is left of this hour's allowance. It refills to the full limit in one step at the reset, so the line "
+            "saws. Answers of 'not modified' are free.",
+        ),
+        stat(
+            "Allowance refills in",
+            f"clamp_min(max(github_api_rate_limit_reset_timestamp_seconds{{{OWNER}}}) - time(), 0)",
+            calm,
+            unit="s",
+            description="GitHub counts API requests in one-hour windows and refills the whole allowance at once.",
         ),
         requests,
     ]
@@ -523,7 +535,10 @@ def build() -> dict:
         ("Runners", [(runners_table(), 24, 8), (state_timeline(), 24, 8)]),
         ("Load", [(item, 12, 8) for item in load_panels()]),
         ("History (since the exporter started)", [(item, 12, 9) for item in history_panels()]),
-        ("Exporter", [(item, 6, 4) for item in health[:4]] + [(item, 12, 7) for item in health[4:]]),
+        (
+            "Exporter",
+            [(item, 6, 4) for item in health[:4]] + [(health[4], 8, 7), (health[5], 4, 7), (health[6], 12, 7)],
+        ),
     ]
     return {
         "uid": "axirunners",

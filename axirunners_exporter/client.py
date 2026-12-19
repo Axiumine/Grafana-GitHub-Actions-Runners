@@ -91,6 +91,7 @@ class Client:
         self._lock = threading.Lock()
         self.limit: int | None = None
         self.remaining: int | None = None
+        self.reset_at: float | None = None
         self.counts = {"fresh": 0, "not_modified": 0, "error": 0}
 
     def get(self, path: str, parse: Callable):
@@ -129,6 +130,8 @@ class Client:
         if "x-ratelimit-remaining" in response_headers:
             self.remaining = int(response_headers["x-ratelimit-remaining"])
             self.limit = int(response_headers["x-ratelimit-limit"])
+        if "x-ratelimit-reset" in response_headers:
+            self.reset_at = float(response_headers["x-ratelimit-reset"])
         if status >= 400:
             self._count("error")
             retry_at = self._retry_at(status, response_headers, body)
