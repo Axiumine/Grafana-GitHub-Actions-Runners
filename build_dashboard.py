@@ -469,15 +469,21 @@ def health_panels() -> list[dict]:
                 target(f"github_api_rate_limit{{{OWNER}}}", "allowed per hour"),
             ],
             "none",
-            "What is left of this hour's allowance. It refills to the full limit in one step at the reset, so the line "
-            "saws. Answers of 'not modified' are free.",
+            "GitHub sets this limit, not Axirunners. A GitHub App installation gets 5,000 requests per "
+            "hour, plus 50 for each repository above 20, up to 12,500 (15,000 on GitHub Enterprise "
+            "Cloud); GitHub does not sell more. The whole allowance refills in one step, so the line "
+            "saws. Answers of 'not modified' are free. If it runs out, GitHub refuses requests until the "
+            "refill and the exporter waits. To use less, keep a share back, or set a ceiling of your "
+            "own, see POLL_INTERVAL, SLOW_INTERVAL, SWEEP_INTERVAL, RESERVE_PERCENT and "
+            "MAX_REQUESTS_PER_HOUR in the README.",
         ),
         stat(
             "Allowance refills in",
             f"clamp_min(max(github_api_rate_limit_reset_timestamp_seconds{{{OWNER}}}) - time(), 0)",
             calm,
             unit="s",
-            description="GitHub counts API requests in one-hour windows and refills the whole allowance at once.",
+            description="GitHub counts API requests in one-hour windows and refills the whole allowance at once, "
+            "whatever you used.",
         ),
         requests,
     ]

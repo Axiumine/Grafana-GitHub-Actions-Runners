@@ -2376,7 +2376,7 @@
     {
       "type": "timeseries",
       "title": "GitHub API requests left this hour",
-      "description": "What is left of this hour's allowance. It refills to the full limit in one step at the reset, so the line saws. Answers of 'not modified' are free.",
+      "description": "GitHub sets this limit, not Axirunners. A GitHub App installation gets 5,000 requests per hour, plus 50 for each repository above 20, up to 12,500 (15,000 on GitHub Enterprise Cloud); GitHub does not sell more. The whole allowance refills in one step, so the line saws. Answers of 'not modified' are free. If it runs out, GitHub refuses requests until the refill and the exporter waits. To use less, keep a share back, or set a ceiling of your own, see POLL_INTERVAL, SLOW_INTERVAL, SWEEP_INTERVAL, RESERVE_PERCENT and MAX_REQUESTS_PER_HOUR in the README.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2449,7 +2449,7 @@
     {
       "type": "stat",
       "title": "Allowance refills in",
-      "description": "GitHub counts API requests in one-hour windows and refills the whole allowance at once.",
+      "description": "GitHub counts API requests in one-hour windows and refills the whole allowance at once, whatever you used.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
