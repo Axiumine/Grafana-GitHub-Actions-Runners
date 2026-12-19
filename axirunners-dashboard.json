@@ -1355,7 +1355,8 @@
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 0,
+            "fillOpacity": 30,
+            "gradientMode": "opacity",
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
@@ -1528,6 +1529,10 @@
             },
             "properties": [
               {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
                 "id": "custom.lineWidth",
                 "value": 1
               },
@@ -1610,7 +1615,8 @@
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 0,
+            "fillOpacity": 30,
+            "gradientMode": "opacity",
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
@@ -1727,7 +1733,8 @@
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 0,
+            "fillOpacity": 30,
+            "gradientMode": "opacity",
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
@@ -1819,7 +1826,8 @@
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 0,
+            "fillOpacity": 30,
+            "gradientMode": "opacity",
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
@@ -1881,6 +1889,7 @@
             "drawStyle": "bars",
             "lineWidth": 1,
             "fillOpacity": 80,
+            "gradientMode": "none",
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
@@ -2454,7 +2463,8 @@
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 0,
+            "fillOpacity": 30,
+            "gradientMode": "opacity",
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
@@ -2575,7 +2585,8 @@
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 25,
+            "fillOpacity": 30,
+            "gradientMode": "opacity",
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
