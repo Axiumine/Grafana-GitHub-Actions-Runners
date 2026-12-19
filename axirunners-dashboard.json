@@ -1318,7 +1318,7 @@
     {
       "type": "timeseries",
       "title": "Waiting jobs by reason",
-      "description": "The coloured bands are stacked: the top edge of a band is its own count plus the bands under it, and the dashed line is the total. Hover for the exact number of each reason, or click a name in the legend to see one reason alone.",
+      "description": "One line per reason, each at its own count; the dashed line is the total. Click a name in the legend to see one reason alone.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1355,12 +1355,12 @@
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 25,
+            "fillOpacity": 0,
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
               "group": "A",
-              "mode": "normal"
+              "mode": "none"
             }
           },
           "min": 0,
@@ -1527,17 +1527,6 @@
               "options": "Total"
             },
             "properties": [
-              {
-                "id": "custom.stacking",
-                "value": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              },
-              {
-                "id": "custom.fillOpacity",
-                "value": 0
-              },
               {
                 "id": "custom.lineWidth",
                 "value": 1
